@@ -82,7 +82,7 @@ if(NOT MSVC)
 endif()
 
 if(ANDROID AND ANDROID_ABI STREQUAL "armeabi-v7a")
-    add_compile_options(-mcpu=cortex-a15)
+    add_compile_options(-mcpu=cortex-a15 -mfpu=neon-vfpv4)
 endif()
 if(ANDROID)
     set(SDL_SHARED ON CACHE BOOL "Build SDL3 as a shared library" FORCE)
