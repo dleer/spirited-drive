@@ -70,6 +70,10 @@
 #include <time.h>
 #include <string.h>
 
+#ifdef __ANDROID__
+#include <SDL3/SDL_main.h>
+#endif
+
 typedef struct {
     const char *data_root;
     int data_explicit;   /* --data was given */
@@ -303,10 +307,19 @@ static int run_drive(const Options *opt)
 /* 00437540: the game's main(). */
 /* port: where the first seconds go, in the log: milliseconds since the process started, at each step of the start (the first-run setup included) (a new install's first start once sat black for eight seconds) */
 static struct timespec process_start;
+static void startup_time(struct timespec *time)
+{
+#ifdef __ANDROID__
+    (void)clock_gettime(CLOCK_MONOTONIC, time);
+#else
+    (void)timespec_get(time, TIME_UTC);
+#endif
+}
+
 static void startup_note(const char *step)
 {
     struct timespec now;
-    timespec_get(&now, TIME_UTC);
+    startup_time(&now);
     port_log("startup: %s at %ld ms\n", step, (long)((now.tv_sec - process_start.tv_sec) * 1000 + (now.tv_nsec - process_start.tv_nsec) / 1000000));
 }
 
@@ -366,10 +379,22 @@ static int plays_the_game(const Options *opt)
 static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /* port: once per install, only with the switch On; a dev build sends nothing */
 static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }   /* port: the same, with no ID */
 
-/* port (the first-run wizard): --data as given, else the player's own copy of the CD (<user dir>/gamedata), else a development build's original/, else the wizard asks for the
- * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before. */
-static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind, int new_install)
+/* port (the first-run wizard): --data as given; Android reads and validates shared-storage game data in place; otherwise the player's own copy (<user dir>/gamedata), then
+ * a development build's original/, then the desktop wizard. `players_copy`: a private copy made by the wizard. */
+static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind, const char **source_word, int new_install)
 {
+#ifdef __ANDROID__
+    if (!opt->data_explicit) {
+        if (!first_run_android_game_data(out, out_size, new_install && plays_the_game(opt), usage_answered)) {
+            port_fatal("no game data: place the PC Special Edition files in /sdcard/nfsse and allow shared-storage read access\n");
+            return 0;
+        }
+        *players_copy = 0;
+        *kind = "read directly from the shared-storage nfsse folder";
+        *source_word = "data";
+        return 1;
+    }
+#endif
     char copy[1024];
     const int has_copy = first_run_user_copy(copy, sizeof copy);
 #ifdef TNFS_SOURCE_DIR
@@ -381,6 +406,7 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     *kind = source == DATA_ROOT_EXPLICIT ? "the folder given with --data" : source == DATA_ROOT_USER_COPY ? "your copy of the CD" : "the development original/ folder";
     if (source != DATA_ROOT_NEEDS_SETUP) {
         *players_copy = source == DATA_ROOT_USER_COPY;
+        *source_word = source == DATA_ROOT_USER_COPY ? "gamedata" : source == DATA_ROOT_EXPLICIT ? "data" : "original";
         return 1;
     }
     startup_note("setup begins");
@@ -393,6 +419,7 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     }
     *kind = "your copy of the CD, made on this start";
     *players_copy = 1;   /* port: counted as data_ready once the mods directory is in place (below) */
+    *source_word = "gamedata";
     snprintf(out, out_size, "%s", copy);
     return 1;
 }
@@ -446,7 +473,7 @@ static int update_check_command(void)
 
 int main(int argc, char **argv)
 {
-    timespec_get(&process_start, TIME_UTC);
+    startup_time(&process_start);
     platform_set_fullscreen_toggle(fullscreen_toggle_now);   /* Alt+Enter (Cmd+Ctrl+F on macOS) */
     win_console_attach(argc, argv);   /* Windows release: a GUI program, its output goes to the shell that started it, or to a console of --console's own */
     Options opt;
@@ -478,16 +505,17 @@ int main(int argc, char **argv)
     static char data_root[1024];
     int players_copy = 0;
     const char *data_kind = "unknown";
+    const char *data_source_word = "unknown";
     port_old_files_migrate();   /* before any setting is read (the switch of the counters, at the wizard or just below), and before there are threads */
     const int new_install = port_usage_new_install();   /* port: before anything writes a settings file */
     if (plays_the_game(&opt)) {
         usage_run_setup();
         port_usage_start();                              /* port: a session that ended badly is told; this one is marked (only with consent) */
     }
-    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install)) return EXIT_FAILURE;
+    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, &data_source_word, new_install)) return EXIT_FAILURE;
     if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
     opt.data_root = data_root;
-    data_word = players_copy ? "gamedata" : opt.data_explicit ? "data" : "original";
+    data_word = data_source_word;
     startup_note("data root");
     {   /* port: the tables of the original's exe, from the player's own copy */
         char tables_error[1200];

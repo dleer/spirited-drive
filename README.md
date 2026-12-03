@@ -4,24 +4,26 @@
 
 <p align="center">
   <em>The Need for Speed</em> Special Edition (1996) on a new open-source engine.<br/>
-  Play it as it was, on a modern screen, or restomodded.
+  An Android-only project for the NVIDIA Shield Tablet and other 32-bit ARM devices.
 </p>
 
 <p align="center">
   <a href="https://bytesnrust.com/spirited-drive/"><strong>Website</strong></a> ·
-  <a href="https://github.com/BytesNRust/spirited-drive/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/dleer/spirited-drive/actions/workflows/android.yml"><strong>Android builds</strong></a> ·
   <a href="https://github.com/BytesNRust/spirited-drive/discussions"><strong>Discussions</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/BytesNRust/spirited-drive/releases/latest"><img src="https://img.shields.io/github/v/release/BytesNRust/spirited-drive?include_prereleases" alt="Latest release" /></a>
+  <a href="https://github.com/dleer/spirited-drive/actions/workflows/android.yml"><img src="https://github.com/dleer/spirited-drive/actions/workflows/android.yml/badge.svg" alt="Android debug APK build" /></a>
   &nbsp;
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
 </p>
 
 ---
 
-Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of the old program runs inside it: every system was written again in portable C, by studying how the original behaves. You bring your own copy of the game, and the engine reads its tracks, cars and sounds. Because the engine is new, the game can do things the 1996 program never could, and you can still play it exactly as it shipped.
+Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of the old program runs inside it: every system was written again in portable C, by studying how the original behaves. You bring your own copy of the game, and the engine reads its tracks, cars and sounds.
+
+**This repository now targets Android only.** The app targets Android 7.0/API 24 or later and 32-bit ARM (`armeabi-v7a`), with the NVIDIA Shield Tablet as its first target. This repository does not build or publish desktop or web apps. The experimental debug APK is built by GitHub Actions; see [Android / NVIDIA Shield Tablet](docs/android.md) for game-data setup, build instructions, and hardware-test status.
 
 ## Three ways to play
 
@@ -29,7 +31,7 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 - **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
 - **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
 
-All three play with keyboard, gamepad or wheel, and all three race over your LAN (on macOS, Windows and Linux; very beta). You can switch modes at any time from Game Mode, and each mode keeps its own settings.
+All three modes are available in the Android app. The owner reports that the original Shield Gamepad's basic controls work on the tablet. Gamepad Back now follows the same Escape path as Android system Back; Start pauses a race, while Back opens the in-race menu directly or exits the pause into that menu. This mapping still needs retesting on the tablet. You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
 ## What Restomod adds
 
@@ -52,17 +54,14 @@ The game it could have been with a few more years of development: dozens of addi
 
 **Always in the workshop.** Restomod's car shine and colours and its track lighting are being tuned track by track and car by car. Expect some reflections in the wrong place, paint that does not take its colour, and tunnels or shadows that look off. The engine is solid; this is art and tuning, and it gets better with every update. Stock '96 and Restored '96 are not affected.
 
-**The engine is open, and an editor is coming.** We did not only rebuild the game: we opened it up. **Spirited Drive Studio** *(work in progress, not available to download yet)* is the editor that goes with it. It will let you tweak what is already in the game, and build entirely new cars and tracks with your own art.
+The Android package is game-only. It does not include the desktop track editor or development tools.
 
 ## How is this different from a recompilation or a patch?
 
-There are several ways to play this game today: the original in DOSBox, the Windows version with compatibility patches, or a recompilation, which translates the 1996 program so that it runs on a modern machine. All of them run the 1996 program.
-
-Spirited Drive runs none of it. It is a new engine that plays the 1996 game's data, the way OpenTTD does for Transport Tycoon Deluxe or OpenMW for Morrowind. That is why:
+Spirited Drive is not a patch or recompilation of the 1996 program. It is a new engine that reads your own PC Special Edition game data. This repository packages that engine for Android. That is why:
 
 - **The game can grow.** Night, weather, the free camera, the rally, mirror and reverse layouts and Lunar Springs are not patches over old code. They are features of the new engine.
-- **It is open to change.** Every line is in this repository, readable C under the GPL, and the releases are built from it. The light, the lamps and the masks of every track are plain files, and mods load from a folder without touching your game files (work in progress).
-- **One codebase, three systems.** macOS, Windows and Linux are built from the same code.
+- **It is open to change.** The engine is readable C under the GPL. The light, lamps and masks of every track are plain files, and mods load without touching your original game files (work in progress).
 - **The original is still there.** Stock '96 is the game as it shipped, with only its bugs fixed.
 
 ## Customize Game: the garage door is open
@@ -81,37 +80,31 @@ One screen for everything the original hid behind typed codes and for what we ad
 
 ## Network races
 
-**Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**: start the game on each machine, and the games on your network appear in a list. They are **very beta**: they have had little testing, so expect problems and tell us what you find. The Multiplayer screen has three tiles: host, join or watch a race. There is no way to join an internet game from the menus yet. [How to play](docs/online.md).
+The game includes experimental **local-network races** in all three modes. They are **very beta**, and Android network play has not yet been verified on the Shield Tablet. The Multiplayer screen has three tiles: host, join or watch a race. There is no way to join an internet game from the menus yet. [How to play](docs/online.md).
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/BytesNRust/spirited-drive/releases/latest):
+This repository provides Android APKs for testing, targeting Android 7.0/API 24 or later on 32-bit ARM. Pull requests produce a debug APK; pushes to `main` and manual workflow runs on `main` also produce a signed release-variant APK. The signed artifact is not a Play Store release:
 
-| System | File |
-|---|---|
-| macOS 11 or later, Apple Silicon and Intel | `.dmg` |
-| Windows 10 or 11, 64-bit | `-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `.deb` |
-| Other Linux distributions, 64-bit | `.AppImage` |
+Open a successful [Android APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact, or the signed `shield-tablet-armv7-release-signed` artifact from a `main` run. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
 
-On the first start, point the game at your CD, a folder with its files, or an ISO image. The apps are not signed yet, so macOS and Windows ask you to allow them the first time. Step by step, with what to do if something goes wrong: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**.
-
-Updates: the game tells you when a new version is out.
+On first start, place your own PC Special Edition game files in `/sdcard/nfsse` or an `nfsse` folder on mounted storage. The app requests read access, verifies the files, and reads them in place. See [Using your game data](docs/android.md#using-your-game-data) for details.
 
 ## You need the original game
 
-Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. No drive on your Mac? An external USB CD drive works, or an ISO image you made from your own disc.
+Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. Copy its files to `/sdcard/nfsse` or an `nfsse` folder on mounted storage; the app reads the verified files in place without importing or modifying them.
 
 ## Questions
 
 - **Can I play it like the original?** Yes: pick **Stock '96**.
-- **Does it send anything?** An update check at start-up and a few anonymous counters. Each carries the game's version and your system (macOS, Windows or Linux); the API works out the country from the connection and keeps only daily totals: no IP, no ID. When the first run asks for your CD, its window says so before anything is sent. Turn them off in **Customize Game**, page 3, **Statistics** (**Off**). What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
-- **Usage data** is separate and off unless you say yes (a new install is asked once, when the game is installed): sessions, races and their settings, which screens and options you use, network games (never who you play with) and whether the game closed unexpectedly, linked only by a random ID made on your computer. No IP is stored. Switch it with **Customize Game**, page 3, **Statistics** (**Usage data** or **Only updates**); the same page shows your ID, to ask for its data to be deleted. **Off**, **Only updates** or **New usage ID** forget the ID: ask first, as data sent under it cannot be asked for afterwards.
+- **Does it send anything?** The Android release configuration checks for updates and sends anonymous counters containing the game version and system (Android); the API keeps daily totals, not IP addresses or IDs. The first-run screen explains this before the game starts. Turn updates and counters off in **Customize Game**, page 3, **Updates and statistics**. See [privacy](https://bytesnrust.com/spirited-drive/privacy/) for details.
+- **Usage data** is separate and off unless you opt in at first setup. It covers sessions, races and their settings, screens and options, network games (never who you play with), and unexpected closes. It is linked only by a random ID on your device; no IP is stored. Change it in **Customize Game**, page 3, **Updates and statistics**. The same page explains how to request deletion.
 
 ## Help and feedback
 
 - Something wrong? [Open an issue](https://github.com/BytesNRust/spirited-drive/issues) and attach `spirited-drive.log` (**Customize Game**, page 3, **Open the log folder**). Please don't attach files from the original game.
-- [Playing](docs/playing.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md) · [Network races](docs/online.md) · [Modding](docs/modding.md) · [Building from source](docs/building.md)
+- [Android / NVIDIA Shield Tablet](docs/android.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md)
+- [Project plan](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Thanks
 
@@ -121,9 +114,9 @@ Spirited Drive stands on the work of people who opened this game up long before 
 - **Ian Brown** extended them to the Special Edition (1996).
 - **Jeff H.** of 1amStudios worked the formats out further and rebuilt the game in [OpenNFS1](https://github.com/jeff-1amstudios/OpenNFS1).
 
-Our file readers, and Spirited Drive Studio after them, started from their notes. We used their layouts, not their code, checked every field against the 1996 program and the CD, and kept their names where they fit.
+Our file readers started from their notes. We used their layouts, not their code, checked every field against the 1996 program and the CD, and kept their names where they fit.
 
-The game is built with [SDL 3](https://libsdl.org) and [stb_image](https://github.com/nothings/stb) by Sean Barrett; Studio with [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and textures from [ambientCG](https://ambientcg.com). Their licences are in [NOTICE.md](NOTICE.md).
+The Android game is built with [SDL 3](https://libsdl.org) and [stb_image](https://github.com/nothings/stb) by Sean Barrett. Their licences are in [NOTICE.md](NOTICE.md).
 
 ## Credits
 

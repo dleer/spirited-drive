@@ -81,6 +81,21 @@ if(NOT MSVC)
     add_compile_options(-ffp-contract=off)
 endif()
 
+if(ANDROID AND ANDROID_ABI STREQUAL "armeabi-v7a")
+    add_compile_options(-mcpu=cortex-a15 -mfpu=neon-vfpv4)
+endif()
+if(ANDROID)
+    set(SDL_SHARED ON CACHE BOOL "Build SDL3 as a shared library" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "Do not build SDL3 as a static library" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "Do not build SDL3 tests" FORCE)
+    set(SDL_INSTALL OFF CACHE BOOL "Do not install SDL3" FORCE)
+    set(SDL_ANDROID_JAR OFF CACHE BOOL "Use the SDL Java sources from the Android app" FORCE)
+    if(NOT EXISTS "${CMAKE_SOURCE_DIR}/android/SDL/CMakeLists.txt")
+        message(FATAL_ERROR "SDL3 sources are missing. Run the Android Gradle build once to fetch the pinned SDL checkout.")
+    endif()
+    add_subdirectory("${CMAKE_SOURCE_DIR}/android/SDL" "${CMAKE_BINARY_DIR}/SDL")
+endif()
+
 if(WIN32)   # MinGW's strict C99 hides M_PI and the POSIX calls the sources use: core/win_posix.h puts them back in front of every C file
     add_compile_definitions(_USE_MATH_DEFINES __USE_MINGW_ANSI_STDIO=1)   # (the latter: printf with %zu, as the C99 the code is)
     add_compile_options("$<$<COMPILE_LANGUAGE:C>:-include${CMAKE_SOURCE_DIR}/core/win_posix.h>")
@@ -760,7 +775,7 @@ set(TNFS_SDL3_PLATFORM
     game/platform/fullscreen_key.c
     game/platform/vsync_plan.c
     game/platform/frame_stats.c)   # platform_sdl3.c split by responsibility; the tests that link the platform list them all
-add_executable(tnfs
+set(TNFS_APP_SOURCES
     game/main.c
     game/frontend/config.c
     game/frontend/ea_lib.c
@@ -891,6 +906,15 @@ add_executable(tnfs
     game/frontend/fullscreen_toggle.c
     game/platform/sdl3/win_console.c
 )
+if(ANDROID)
+    add_library(tnfs SHARED ${TNFS_APP_SOURCES})
+else()
+    add_executable(tnfs ${TNFS_APP_SOURCES})
+endif()
+if(ANDROID)
+    target_sources(tnfs PRIVATE game/platform/sdl3/platform_android_storage.c)
+    set_target_properties(tnfs PROPERTIES OUTPUT_NAME main)
+endif()
 if(NOT TNFS_RELEASE)
     target_compile_definitions(tnfs PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # main.c: a development build run from the repository takes ./original when there is no --data
 else()
@@ -917,7 +941,9 @@ if(EMSCRIPTEN)
     target_compile_options(tnfs PRIVATE --use-port=sdl3)
     target_link_options(tnfs PRIVATE --use-port=sdl3 -sASYNCIFY -sALLOW_MEMORY_GROWTH)
 else()
-    find_package(SDL3 REQUIRED CONFIG)
+    if(NOT ANDROID)
+        find_package(SDL3 REQUIRED CONFIG)
+    endif()
     target_link_libraries(tnfs PRIVATE SDL3::SDL3)
 endif()
 
@@ -975,7 +1001,12 @@ if(NOT EMSCRIPTEN)
     target_compile_options(car_export_kits PRIVATE ${TNFS_WARNINGS})
 endif()
 
-option(TNFS_EDITOR "Build the track editor (tnfs-track-editor, Dear ImGui: the only C++ of the tree)" ON)
+if(ANDROID)
+    set(TNFS_EDITOR_DEFAULT OFF)
+else()
+    set(TNFS_EDITOR_DEFAULT ON)
+endif()
+option(TNFS_EDITOR "Build the track editor (tnfs-track-editor, Dear ImGui: the only C++ of the tree)" ${TNFS_EDITOR_DEFAULT})
 if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     # The track editor (notes/dep59-track-editor-design.md, phase 1a): its own program over the core and SDL, never the game's code.
     # Its interface is Dear ImGui (third_party/imgui, docking branch, MIT), compiled as C++ without our warnings: it is not our code.

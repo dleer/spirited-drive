@@ -97,6 +97,52 @@ static void test_transparent(void)
     CHECK(screen[(view.centre_y + 20) * W + view.centre_x] == 0xff);
 }
 
+static void test_texture_uv_clamp(void)
+{
+    static View view;
+    view_init(&view, 0, 0, W, H, 90, 90);
+    const FshEntry t = texture();
+    static int32_t c[4][3] = { { -20, -10, 200 }, { 20, -10, 200 }, { 20, -10, 20 }, { -20, -10, 20 } };
+    const int32_t *const cam[4] = { c[0], c[1], c[2], c[3] };
+    const int32_t below[8] = { -(10 << 16), -(10 << 16), -(10 << 16), -(10 << 16),
+                               -(10 << 16), -(10 << 16), -(10 << 16), -(10 << 16) };
+    const int32_t above[8] = { 300 << 16, 300 << 16, 300 << 16, 300 << 16, 300 << 16, 300 << 16, 300 << 16, 300 << 16 };
+    const QuadTarget q = { screen, W, 0, 0, W, H };
+    const int y = view.centre_y + (int)(10.0 * view.focal_x / 110.0);
+    memset(screen, UNTOUCHED, sizeof screen);
+    modern_road_cell(&q, &view, &t, below, cam, 0);
+    CHECK_EQ_INT(screen[y * W + view.centre_x], 0);
+    memset(screen, UNTOUCHED, sizeof screen);
+    modern_road_cell(&q, &view, &t, above, cam, 0);
+    CHECK_EQ_INT(screen[y * W + view.centre_x], 0xfe);
+}
+
+static void test_simd_fog_filter_matches_scalar(void)
+{
+    static View view;
+    static uint8_t fog[MODERN_FOG_LEVELS][256], whole[W * H];
+    view_init(&view, 0, 0, W, H, 90, 90);
+    const FshEntry t = texture();
+    QuadTarget q = { screen, W, 0, 0, W, H };
+    for (int l = 0; l < MODERN_FOG_LEVELS; l++)
+        for (int c = 0; c < 256; c++) fog[l][c] = (uint8_t)((c + l) % 200);
+    for (int curve = 0; curve < 2; curve++) {
+        const ModernStyle style = { 1, fog, 20, 200, curve ? 75.0f : 0.0f, 0.8f };
+        modern_road_set_style(&style);
+        memset(screen, UNTOUCHED, sizeof screen);
+        floor_quad(&view, &q, &t, 20, 0);
+        memcpy(whole, screen, sizeof whole);
+        memset(screen, UNTOUCHED, sizeof screen);
+        for (int x = 0; x < W; x++) {
+            q.clip_left = x, q.clip_right = x + 1;
+            floor_quad(&view, &q, &t, 20, 0);
+        }
+        CHECK(memcmp(screen, whole, sizeof whole) == 0);
+        q.clip_left = 0, q.clip_right = W;
+    }
+    modern_road_set_style(NULL);
+}
+
 typedef struct {
     int camera_calls, uv_calls;
     int32_t uv[8];
@@ -214,7 +260,7 @@ static void test_t_junction_covered(void)
 }
 
 /* port (lamp_pool_tint): a lit road cell with a warmth at each corner takes the warm tables where the interpolated warmth and the dither say. No warmth (NULL, or zero at every corner)
- * is the lit tables alone, to the pixel; the SSE four-pixel path and the scalar tail give the same pixels (a one-column clip is all tail) */
+ * is the lit tables alone, to the pixel; the four-pixel path and the scalar tail give the same pixels (a one-column clip is all tail) */
 static uint8_t lit_tab[16][256], warm_tab[16][256];
 
 static void draw_lit(const View *view, const QuadTarget *q, const FshEntry *t, const float dark[4], const float *heat)
@@ -256,7 +302,7 @@ static void test_lit_warm(void)
         lit_px += whole[i] == plain[i], warm_px += whole[i] == warm_all[i];
     }
     CHECK(lit_px > 1000 && warm_px > 1000);
-    /* the four-pixel path against the scalar tail: every column drawn alone (a span of one pixel is all tail) */
+    /* the vector path against the scalar tail: every column drawn alone (a span of one pixel is all tail) */
     memset(screen, UNTOUCHED, sizeof screen);
     for (int x = 0; x < W; x++) {
         q.clip_left = x, q.clip_right = x + 1;
@@ -480,6 +526,8 @@ int main(void)
     test_perspective_correct();
     test_near_clip_and_box();
     test_transparent();
+    test_texture_uv_clamp();
+    test_simd_fog_filter_matches_scalar();
     test_track_draw_hands_the_cell();
     test_mirror_draw_hands_the_cell();
     return TEST_REPORT();

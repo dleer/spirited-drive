@@ -114,9 +114,12 @@ static int32_t text_field(void *ctx, char *text, int32_t length, int32_t x, int3
     const TextEntryOps ops = { width, picture_new, picture_shape, select_picture, select_default, nothing, grab, flip,
                                blit_at, blit_picture, blit_at, style, shadowed, key, music, drain, pointer_poll,
                                pad_button, typed, ticks, picture_free, nothing, nothing, &st };
-    int16_t *const was = pointer_bind_active(&st.pointer_active);
+    const bool was_text_input = platform_text_input_active();
+    platform_text_input(true);
+    int16_t *const was_pointer = pointer_bind_active(&st.pointer_active);
     const int32_t result = text_entry_edit(text, length, x, y, one, resource_german(), &st, &ops);
-    pointer_bind_active(was);
+    pointer_bind_active(was_pointer);
+    platform_text_input(was_text_input);
     return result;
 }
 

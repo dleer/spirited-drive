@@ -22,6 +22,10 @@ nix develop .#web -c sh -c 'emcmake cmake -S . -B build/web -G Ninja && cmake --
 
 Serve `build/web/` over HTTP (`python3 -m http.server -d build/web`) and open `tnfs.html`.
 
+## Android
+
+The experimental NVIDIA Shield Tablet port uses SDL3's Android project and targets Android 7.0/API 24+, 32-bit ARM (`armeabi-v7a`) with Cortex-A15 as the CPU floor. Its Android-only workflow builds a debug APK on pushes, pull requests and manual dispatch; that workflow does not run desktop builds or test the app on a device. Separate repository workflows may still run their own checks. SDK setup, the APK artifact, and the difference between CI and physical-device validation are in [android.md](android.md).
+
 `-DTNFS_RELEASE=ON` builds for distribution: no fallbacks to the source tree's data.
 Only such a build carries a bare version number (from its tag) and may ask `api.bytesnrust.com` for updates or send the anonymous counters; any other build is `-dev` and sends nothing. `TNFS_NO_SEND=1` keeps a release build silent too (the tests and CI set it).
 
@@ -86,6 +90,7 @@ The workflows are in `.github/workflows/`:
 
 | Workflow | When | What |
 |----------|------|------|
+| `android.yml` (Android debug APK) | every push and pull request, and by hand | the Android API 24+ app for `armeabi-v7a`, using JDK 17, Android SDK 35, NDK 28.2.13676358 and CMake 3.31.6; uploads `shield-tablet-armv7-debug` for 14 days (build only, no emulator or hardware test) |
 | `checks.yml` (Checks) | every push to any branch and every pull request (not when only `*.md`, `docs/` or `notes/` change), and by hand | a push to a branch (`gate-candidate` aside: `tools/gate_candidate.sh` runs it there by hand): Linux in Release with Studio (the flake's toolchain, every test). A pull request and a run by hand: Linux, macOS Apple Silicon in Release with Studio (every test) and Windows (MSYS2 UCRT64 gcc: every test, the exe's smoke), so a green branch push says nothing about the Mac or Windows. A push to main: the three build and save their ccache, and Linux also builds with the sanitizers and saves that one; no tests. A compiler warning fails any; the tests that need the CD's data skip themselves |
 | `nightly-checks.yml` (Nightly Checks) | every night on `main`, and by hand | what the checks of a push leave out, every job read-only: macOS Apple Silicon and Intel in Release (with Studio), Apple Silicon also with AddressSanitizer + UndefinedBehaviorSanitizer; Linux (Ubuntu, the flake's toolchain) in Release and with the sanitizers; the game-only release configuration of the downloads on macOS and on Windows (every test, and the Windows zip runs by itself); and the update notice's local part (fake servers: silence, no hang, proxy) on macOS, Windows and Linux |
 | `check-app-update-infra.yml` (Check app update infra) | once a week, by hand, and on `ci/update-**` branches | the update notice end to end on macOS, Windows and Linux against the live API (counts a start in its totals, so never on every push); the local part is in Nightly Checks |

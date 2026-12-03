@@ -116,8 +116,9 @@ static void (*joy_refresh)(void);  /* port: reads the open pads' keys again (pla
 
 /* port: the keys a pad's or wheel's bindings press (platform.h): what each device holds down as of its last read, and
  * the scancode each action's key is */
-enum { VIRTUAL_DEVICES = 16 };
+enum { VIRTUAL_DEVICES = 16, SET1_ESCAPE = 0x01 };
 static uint32_t virtual_keys[VIRTUAL_DEVICES];
+static bool virtual_escape[VIRTUAL_DEVICES];
 static int virtual_scancode[ACT_COUNT] = { [ACT_PAUSE] = 0x19 };
 void platform_joy_virtual_refresher(void (*refresh)(void)) { joy_refresh = refresh; }
 
@@ -126,14 +127,17 @@ void platform_virtual_key(int action, int scancode)
     if (action >= 0 && action < ACT_COUNT) virtual_scancode[action] = scancode;
 }
 
-void platform_joy_virtual_set(int device, uint32_t keys)
+void platform_joy_virtual_set(int device, uint32_t keys, bool escape)
 {
-    if (device >= 0 && device < VIRTUAL_DEVICES) virtual_keys[device] = keys;
+    if (device >= 0 && device < VIRTUAL_DEVICES) virtual_keys[device] = keys, virtual_escape[device] = escape;
 }
 
 bool platform_joy_virtual_down(int scancode)
 {
     if (scancode == 0) return false;
+    if (scancode == SET1_ESCAPE)
+        for (int d = 0; d < VIRTUAL_DEVICES; d++)
+            if (virtual_escape[d]) return true;
     for (int action = 0; action < ACT_COUNT; action++) {
         if (virtual_scancode[action] != scancode) continue;
         for (int d = 0; d < VIRTUAL_DEVICES; d++)

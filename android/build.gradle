@@ -1,0 +1,37 @@
+plugins {
+    id "com.android.application" version "8.7.3" apply false
+}
+
+def sdlCommit = "8e37db5e797b6167f3a00d697d816a684bd259c7"
+def sdlDir = file("$rootDir/SDL")
+
+tasks.register("fetchSDL") {
+    outputs.dir(sdlDir)
+    outputs.upToDateWhen { false }
+    doLast {
+        if (!new File(sdlDir, ".git").exists()) {
+            if (sdlDir.exists()) {
+                def existing = sdlDir.listFiles()
+                if (existing == null || existing.length != 0) {
+                    throw new GradleException("The SDL directory exists but is not a Git checkout. Remove android/SDL and retry.")
+                }
+                if (!sdlDir.delete()) {
+                    throw new GradleException("Could not clear the empty SDL directory before cloning.")
+                }
+            }
+            exec {
+                commandLine "git", "clone", "--depth", "1", "--branch", "release-3.4.10",
+                    "https://github.com/libsdl-org/SDL.git", sdlDir.absolutePath
+            }
+        }
+
+        def revision = new ByteArrayOutputStream()
+        exec {
+            commandLine "git", "-C", sdlDir.absolutePath, "rev-parse", "HEAD"
+            standardOutput = revision
+        }
+        if (revision.toString().trim() != sdlCommit) {
+            throw new GradleException("The SDL checkout is not the pinned revision $sdlCommit. Remove android/SDL and retry.")
+        }
+    }
+}

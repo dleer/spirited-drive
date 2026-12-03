@@ -23,8 +23,9 @@ typedef struct {
 
 /* buttons: bit 0 gear up, 1 gear down, 2 camera, 3 handbrake, the rest as the original's pad had them; axis[0] the
  * steering, [1] the menus' vertical, [2] and [3] the pedals, each 0..0xffff (the steering 0x8000 at centre, a pedal
- * 0xffff released); keys: bit (1 << action) of ACT_HORN, ACT_PAUSE, ACT_NITRO and ACT_LOOK_BACK while their sources are down. */
-typedef struct { uint32_t buttons; int32_t axis[4]; uint32_t keys; } VirtualPad;
+ * 0xffff released); keys: bit (1 << action) of ACT_HORN, ACT_PAUSE, ACT_NITRO and ACT_LOOK_BACK while their sources
+ * are down; escape: a gamepad's Back button. */
+typedef struct { uint32_t buttons; int32_t axis[4]; uint32_t keys; bool escape; } VirtualPad;
 
 /* Sources the device does not have (a number past its buttons or axes) are ignored. A wheel (not a gamepad) without
  * a controls.cfg (c->custom 0) passes its buttons and first four axes through as before. */

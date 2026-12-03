@@ -51,10 +51,15 @@ int port_settings_light_time_named(const char *name)
 
 PortSettings port_settings_defaults(void)
 {
-    /* the render threads are Auto by default: as many as the machine's logical cores, at most eight. The picture is the
-     * same with any number of threads, and the wall is 1.7-3.5x quicker with them. */
+#ifdef __ANDROID__
+    /* Two render workers leave room for Android's UI and background services on low-memory quad-core devices. */
+    const PortSettings d = { .format = SCREEN_4_3, .refresh_hz = 60, .f3_ultra = 1, .render_scale = 1, .light_time = LIGHT_TIME_DAY,
+                             .weather = WEATHER_CLEAR, .render_bands = 2, .camera_kind = -1 };
+#else
+    /* Auto uses as many logical cores as the machine has, at most eight. The picture is the same with any thread count. */
     const PortSettings d = { .format = SCREEN_4_3, .refresh_hz = 60, .f3_ultra = 1, .render_scale = 1, .light_time = LIGHT_TIME_DAY,
                              .weather = WEATHER_CLEAR, .render_bands = -1, .camera_kind = -1 };
+#endif
     return d;
 }
 

@@ -12,6 +12,9 @@
 #if defined(__SSE2__) && !defined(__FMA__)
 #include <emmintrin.h>
 #endif
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 enum { MAX_VERTS = 8 };
 
@@ -27,6 +30,7 @@ typedef struct {
     float heat[4];                  /* the warmth (0..1) at each corner, in cam's order */
     int warm_steps;                 /* port (`lamp`): 0 the warm tables are one, taken by the ordered dither; else `warm` holds that many tables' blocks, a pixel takes the one its heat rounds to (no dither) */
     float heat_lo, heat_hi;         /* the corners' least and greatest heat: a pixel past an edge (EDGE_GROW) of a sliver extrapolates far beyond them (to -54 and, past 1 / z = 0, millions on TR4) */
+    int uv_in_texture;
 } Fill;
 
 static void uv_box(Fill *fill, const int32_t uv[8], int corners)
@@ -37,6 +41,10 @@ static void uv_box(Fill *fill, const int32_t uv[8], int corners)
         fill->u_lo = fminf(fill->u_lo, u), fill->u_hi = fmaxf(fill->u_hi, u);
         fill->v_lo = fminf(fill->v_lo, v), fill->v_hi = fmaxf(fill->v_hi, v);
     }
+    const FshEntry *const texture = fill->texture;
+    fill->uv_in_texture = texture != NULL && texture->width > 0 && texture->height > 0 && fill->u_lo >= 0.0f &&
+                          fill->u_hi <= (float)(texture->width - 1) && fill->v_lo >= 0.0f &&
+                          fill->v_hi <= (float)(texture->height - 1);
 }
 
 typedef struct {
@@ -274,6 +282,45 @@ static inline __m128i fog_levels(__m128 z, int x, int y, const float fog_start, 
 }
 #endif
 
+#if defined(__ARM_NEON)
+static inline int32x4_t neon_fog_levels(float32x4_t z, int x, int y, float fog_start, float fog_span)
+{
+    uint32_t before[4];
+    vst1q_u32(before, vcleq_f32(z, vdupq_n_f32(fog_start)));
+    if (fog_span > 0.0f && before[0] && before[1] && before[2] && before[3]) return vdupq_n_s32(0);
+
+    float depths[4], t[4], bayer[4], levels[4];
+    vst1q_f32(depths, z);
+    /* ARMv7 NEON has no vector divide; keep the exact scalar division before vector level selection. */
+    for (int j = 0; j < 4; j++) {
+        const float depth = fog_depth(depths[j]);
+        t[j] = fminf(fmaxf((depth - fog_start) / fog_span, -1.0f), 2.0f);
+        bayer[j] = BAYER[y & 3][(x + j) & 3];
+    }
+    float32x4_t f = vaddq_f32(vmulq_n_f32(vld1q_f32(t), MODERN_FOG_LEVELS - 1), vld1q_f32(bayer));
+    vst1q_f32(levels, f);
+    int32_t out[4];
+    for (int j = 0; j < 4; j++)
+        out[j] = levels[j] <= 0.0f ? 0 : levels[j] >= MODERN_FOG_LEVELS - 1 ? MODERN_FOG_LEVELS - 1 : (int)levels[j];
+    return vld1q_s32(out);
+}
+
+static inline int32x4_t neon_dark_levels(float32x4_t d, int x, int y)
+{
+    float levels[4];
+    vst1q_f32(levels, d);
+    int32_t out[4];
+    for (int j = 0; j < 4; j++) {
+        const float f = levels[j] + BAYER[y & 3][(x + j) & 3];
+        if (!(f > -2147483648.0f && f < 2147483648.0f))
+            out[j] = 0;
+        else
+            out[j] = f <= 0.0f ? 0 : f >= MODERN_FOG_LEVELS - 1 ? MODERN_FOG_LEVELS - 1 : (int)f;
+    }
+    return vld1q_s32(out);
+}
+#endif
+
 /* the filter's offsets in texels, by (x & 1) | (y & 1) << 1: the 2x2 ordered pattern, centred on 0 */
 static const float FILTER[4][2] = { { -0.125f, -0.375f }, { 0.125f, 0.375f }, { 0.375f, 0.125f }, { -0.375f, -0.125f } };
 
@@ -281,9 +328,14 @@ static uint8_t texel(const Fill *fill, float u, float v)
 {
     const FshEntry *t = fill->texture;
     u = fminf(fmaxf(u, fill->u_lo), fill->u_hi), v = fminf(fmaxf(v, fill->v_lo), fill->v_hi);
-    int x = (int)floorf(u), y = (int)floorf(v);
-    x = x < 0 ? 0 : x >= t->width ? t->width - 1 : x;
-    y = y < 0 ? 0 : y >= t->height ? t->height - 1 : y;
+    int x, y;
+    if (fill->uv_in_texture) {
+        x = (int)u, y = (int)v;
+    } else {
+        x = (int)floorf(u), y = (int)floorf(v);
+        x = x < 0 ? 0 : x >= t->width ? t->width - 1 : x;
+        y = y < 0 ? 0 : y >= t->height ? t->height - 1 : y;
+    }
     return t->payload[(size_t)y * t->width + x];
 }
 
@@ -371,6 +423,19 @@ static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3]
             _mm_storeu_si128((__m128i *)l, fog_levels(z, x, y, style.fog_start, style.fog_end - style.fog_start));
             for (int j = 0; j < 4; j++) row[x + j] = style.fog[l[j]][fill->colour];
         }
+#elif defined(__ARM_NEON)
+        const float offsets[4] = { 0, 1, 2, 3 };
+        for (; x + 3 <= xe; x += 4) {
+            const float32x4_t k = vaddq_f32(vdupq_n_f32((float)(x - xs)), vld1q_f32(offsets));
+            const float32x4_t depth = vaddq_f32(vdupq_n_f32(iz), vmulq_n_f32(k, at[0].dx));
+            float z[4], r[4];
+            vst1q_f32(z, depth);
+            /* Scalar reciprocals preserve the reference path's rounding; the surrounding per-pixel math stays vectorized. */
+            for (int j = 0; j < 4; j++) r[j] = 1.0f / fmaxf(z[j], IZ_MIN);
+            int32_t levels[4];
+            vst1q_s32(levels, neon_fog_levels(vld1q_f32(r), x, y, style.fog_start, style.fog_end - style.fog_start));
+            for (int j = 0; j < 4; j++) row[x + j] = style.fog[levels[j]][fill->colour];
+        }
 #endif
         for (; x <= xe; x++)
             row[x] = style.fog[fog_level(1.0f / fmaxf(iz + at[0].dx * (float)(x - xs), IZ_MIN), x, y)][fill->colour];
@@ -389,7 +454,7 @@ static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3]
     const Paint paint = fill->paint;   /* locals: the row's stores (chars) would make every pixel reload them */
     int x = xs;
 #if defined(__SSE2__) && !defined(__FMA__)
-    const uint8_t *const payload = fill->texture->payload;   /* only the four-pixel loop reads it: arm64 has no SSE2 */
+    const uint8_t *const payload = fill->texture->payload;
     /* four pixels at a time through the perspective: the same IEEE operations in the same order, so the same floats
      * (no fused multiply-add on this target), then each lane's texel as below */
     const __m128 abs_mask = _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff)), one = _mm_set1_ps(1.0f);
@@ -429,6 +494,50 @@ static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3]
         }
         for (int j = 0; j < 4; j++) {
             uint8_t c = payload[at4[j]];
+            if (fog != NULL && c < MAP_SHADE_TEXEL) c = fog[lv[j]][c];
+            if (lit != NULL && c < MAP_SHADE_TEXEL) c = warm_pick(lit, warm, steps, hl[j], x + j, y)[dl[j]][c];
+            paint_texel(&paint, &row[x + j], c);
+        }
+    }
+#elif defined(__ARM_NEON)
+    const float offsets[4] = { 0, 1, 2, 3 };
+    for (; x + 3 <= xe; x += 4) {
+        const float32x4_t k = vaddq_f32(vdupq_n_f32((float)(x - xs)), vld1q_f32(offsets));
+        const float32x4_t izv = vaddq_f32(vdupq_n_f32(iz), vmulq_n_f32(k, izdx));
+        float iz_lane[4], r[4], u[4], v[4];
+        vst1q_f32(iz_lane, izv);
+        for (int j = 0; j < 4; j++) r[j] = 1.0f / fmaxf(iz_lane[j], IZ_MIN);
+        const float32x4_t rv = vld1q_f32(r);
+        const float32x4_t uv = vmulq_f32(vaddq_f32(vdupq_n_f32(uz), vmulq_n_f32(k, udx)), rv);
+        const float32x4_t vv = vmulq_f32(vaddq_f32(vdupq_n_f32(vz), vmulq_n_f32(k, vdx)), rv);
+        vst1q_f32(u, uv), vst1q_f32(v, vv);
+        if (filter) {
+            float du_x[4], dv_x[4], du_y[4], dv_y[4];
+            vst1q_f32(du_x, vmulq_f32(vsubq_f32(vdupq_n_f32(udx), vmulq_n_f32(uv, izdx)), rv));
+            vst1q_f32(dv_x, vmulq_f32(vsubq_f32(vdupq_n_f32(vdx), vmulq_n_f32(vv, izdx)), rv));
+            vst1q_f32(du_y, vmulq_f32(vsubq_f32(vdupq_n_f32(udy), vmulq_n_f32(uv, izdy)), rv));
+            vst1q_f32(dv_y, vmulq_f32(vsubq_f32(vdupq_n_f32(vdy), vmulq_n_f32(vv, izdy)), rv));
+            for (int j = 0; j < 4; j++)
+                if (fabsf(du_x[j]) < 1 && fabsf(dv_x[j]) < 1 && fabsf(du_y[j]) < 1 && fabsf(dv_y[j]) < 1) {
+                    const float *o = FILTER[((x + j) & 1) | (y & 1) << 1];
+                    u[j] += o[0], v[j] += o[1];
+                }
+        }
+        int32_t lv[4] = { 0 }, dl[4] = { 0 };
+        float hl[4] = { 0 };
+        if (fog != NULL)
+            vst1q_s32(lv, neon_fog_levels(rv, x, y, style.fog_start, style.fog_end - style.fog_start));
+        if (lit != NULL) {
+            const float32x4_t light = vmulq_f32(vaddq_f32(vdupq_n_f32(lz), vmulq_n_f32(k, lzdx)), rv);
+            vst1q_s32(dl, neon_dark_levels(light, x, y));
+            if (warm != NULL) {
+                const float32x4_t heat = vmulq_f32(vaddq_f32(vdupq_n_f32(hz), vmulq_n_f32(k, hzdx)), rv);
+                vst1q_f32(hl, heat);
+                for (int j = 0; j < 4; j++) hl[j] = fminf(fmaxf(hl[j], heat_lo), heat_hi);
+            }
+        }
+        for (int j = 0; j < 4; j++) {
+            uint8_t c = texel(fill, u[j], v[j]);
             if (fog != NULL && c < MAP_SHADE_TEXEL) c = fog[lv[j]][c];
             if (lit != NULL && c < MAP_SHADE_TEXEL) c = warm_pick(lit, warm, steps, hl[j], x + j, y)[dl[j]][c];
             paint_texel(&paint, &row[x + j], c);
@@ -572,7 +681,7 @@ void modern_road_cell(const QuadTarget *q, const View *view, const FshEntry *tex
         keep(c, view, uv, cam, 4);
         return;
     }
-    Fill fill = { texture, { transparent ? MAP_TRANSPARENT : MAP_OPAQUE, NULL }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0 };
+    Fill fill = { texture, { transparent ? MAP_TRANSPARENT : MAP_OPAQUE, NULL }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0, 0 };
     uv_box(&fill, uv, 4);
     draw_clipped(q, view, uv, cam, 4, &fill);
 }
@@ -618,7 +727,7 @@ void modern_road_cell_lit_warm(const QuadTarget *q, const View *view, const FshE
         return;
     }
     Fill fill = { texture, { transparent ? MAP_TRANSPARENT : MAP_OPAQUE, NULL }, 0, 0, 0, 0, 0, tables,
-                  { dark[0], dark[1], dark[2], dark[3] }, warm, { 0 }, warm != NULL ? steps : 0, 0, 0 };
+                  { dark[0], dark[1], dark[2], dark[3] }, warm, { 0 }, warm != NULL ? steps : 0, 0, 0, 0 };
     if (warm != NULL) {
         memcpy(fill.heat, heat, sizeof fill.heat);
         fill.heat_lo = fminf(fminf(heat[0], heat[1]), fminf(heat[2], heat[3]));
@@ -632,7 +741,7 @@ void modern_polygon(const QuadTarget *q, const View *view, const FshEntry *textu
                     const int32_t *const cam[4], int corners, MapMode mode, const uint8_t *shade)
 {
     if (texture == NULL || (corners != 3 && corners != 4)) return;
-    Fill fill = { texture, { mode, shade }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0 };
+    Fill fill = { texture, { mode, shade }, 0, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0, 0 };
     if (!paint_valid(&fill.paint)) return;
     struct RasterRecorder *rec = raster_recorder_for(q);
     if (rec != NULL) {
@@ -656,7 +765,7 @@ void modern_flat(const QuadTarget *q, const View *view, uint8_t colour, const in
         keep(c, view, uv, cam, corners);
         return;
     }
-    const Fill fill = { NULL, { MAP_OPAQUE, NULL }, colour, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0 };
+    const Fill fill = { NULL, { MAP_OPAQUE, NULL }, colour, 0, 0, 0, 0, NULL, { 0 }, NULL, { 0 }, 0, 0, 0, 0 };
     draw_clipped(q, view, uv, cam, corners, &fill);
 }
 

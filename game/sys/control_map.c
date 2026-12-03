@@ -143,7 +143,7 @@ static int steering(const PortControls *c, const RawPad *r)
 /* a wheel with no controls.cfg: its first buttons and four axes as they came */
 static VirtualPad pass_through(const RawPad *r)
 {
-    VirtualPad v = { 0, { 0 }, 0 };
+    VirtualPad v = { 0, { 0 }, 0, false };
     for (int k = 0; k < r->buttons && k < RAW_MAX_BUTTONS; k++)
         if (r->button[k]) v.buttons |= 1u << k;
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
@@ -153,10 +153,11 @@ static VirtualPad pass_through(const RawPad *r)
 VirtualPad control_map_apply(const PortControls *c, const RawPad *raw)
 {
     if (!raw->gamepad && !c->custom) return pass_through(raw);
-    VirtualPad v = { 0, { 0 }, 0 };
+    VirtualPad v = { 0, { 0 }, 0, false };
     for (int bit = 0; bit < BUTTON_BITS; bit++)
         if (action_pressed(c, BUTTON_ACTION[bit], raw)) v.buttons |= 1u << bit;
     if (raw->gamepad) {
+        v.escape = button_down(raw, PAD_BACK);
         for (int k = 0; k < EXTRA_PAD_BUTTONS; k++)
             if (button_down(raw, EXTRA_PAD_ORDER[k])) v.buttons |= 1u << (FIRST_EXTRA_BIT + k);
         v.axis[1] = button_down(raw, PAD_DPAD_UP) ? 0

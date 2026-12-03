@@ -78,7 +78,7 @@ static void test_defaults_are_todays_pad(void)
     check_source(d.bind[ACT_CAMERA][0], SRC_BUTTON, 2);               /* X */
     check_source(d.bind[ACT_HANDBRAKE][0], SRC_BUTTON, 3);            /* Y */
     check_source(d.bind[ACT_HORN][0], SRC_NONE, 0);
-    check_source(d.bind[ACT_PAUSE][0], SRC_NONE, 0);
+    check_source(d.bind[ACT_PAUSE][0], SRC_BUTTON, 6);               /* Start pauses a race */
     check_source(d.bind[ACT_NITRO][0], SRC_BUTTON, 10);               /* RB: the face buttons are taken */
     check_source(d.bind[ACT_GAS][1], SRC_NONE, 0);
     CHECK_EQ_INT(d.deadzone, 0);
