@@ -283,7 +283,7 @@ unsigned platform_joy_shoulders(int device);
  * answers true for it while a binding of the action is held. */
 void platform_virtual_key(int action, int scancode);
 bool platform_joy_virtual_down(int scancode);
-void platform_joy_virtual_set(int device, uint32_t keys);   /* what platform_joy_read leaves: control_map's `keys` */
+void platform_joy_virtual_set(int device, uint32_t keys, bool escape);   /* the keys and Back state left by control_map */
 /* what platform_poll_events calls to read the open pads' keys again, so a binding let go is seen while nothing else
  * reads the pad (the pause's wait for its key) */
 void platform_joy_virtual_refresher(void (*refresh)(void));

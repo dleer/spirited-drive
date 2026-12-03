@@ -118,6 +118,7 @@ static void refresh_devices(void)
         if (old_pads[o] != NULL) SDL_CloseGamepad(old_pads[o]);
         else SDL_CloseJoystick(old_open[o]);
     }
+    for (int n = 0; n < MAX_DEVICES; n++) platform_joy_virtual_set(n, 0, false);
     generation++;
     open_new_gamepads();
 }
@@ -292,7 +293,8 @@ static void virtual_refresh(void)
     for (int d = 0; d < devices; d++) {
         RawPad raw;
         if (opened[d] == NULL || !platform_joy_raw(d, &raw)) continue;
-        platform_joy_virtual_set(d, control_map_apply(bindings(), &raw).keys);
+        const VirtualPad v = control_map_apply(bindings(), &raw);
+        platform_joy_virtual_set(d, v.keys, v.escape);
     }
 }
 
@@ -303,7 +305,7 @@ bool platform_joy_read(int device, uint32_t *buttons, int32_t axis[4])
     const VirtualPad v = control_map_apply(bindings(), &raw);
     *buttons = v.buttons;
     for (int k = 0; k < 4; k++) axis[k] = v.axis[k];
-    platform_joy_virtual_set(device, v.keys);
+    platform_joy_virtual_set(device, v.keys, v.escape);
     return true;
 }
 

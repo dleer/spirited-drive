@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.database.Cursor;
 import android.app.ProgressDialog;
+import android.view.KeyEvent;
 import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
@@ -28,6 +29,12 @@ public final class ShieldActivity extends SDLActivity {
 
     private static native void nativeGameFolderResult(boolean succeeded, String error);
     private static native void nativeGameFolderCleanupResult(boolean succeeded);
+
+    @Override
+    public void onBackPressed() {
+        SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+        SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+    }
 
     @Override
     protected boolean onUnhandledMessage(int command, Object parameter) {
