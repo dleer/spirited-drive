@@ -118,6 +118,16 @@ static void test_applying(void)
     CHECK_EQ_INT(mode_choices_in_use(), 2);
 }
 
+static void test_profile_survives_reload(void)
+{
+    for (int profile = PROFILE_STOCK; profile < PROFILE_COUNT; profile++) {
+        CHECK(port_profile_select(profile));
+        port_settings_forget();
+        CHECK_EQ_INT(port_settings_load().profile, profile);
+        CHECK_EQ_INT(mode_choices_in_use(), profile);
+    }
+}
+
 /* a mode that cannot be saved: the edition stays as it was and no mark:edition= is said (a walk WAITing on it would go on with the old
  * mode). port.cfg made a folder, the mode's save cannot replace it; the mode read before is kept */
 static void test_a_mode_not_saved_changes_no_edition(void)
@@ -170,6 +180,7 @@ int main(void)
     test_the_modes_alone();
     test_the_editions();
     test_applying();
+    test_profile_survives_reload();
     test_a_mode_not_saved_changes_no_edition();
     test_the_name_fits();
     char cmd[400];

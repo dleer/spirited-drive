@@ -6,6 +6,10 @@ def signingStoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
 def signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
 def signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
 def signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+def ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")
+def parsedRunNumber = ciRunNumber != null && ciRunNumber.isInteger() ? ciRunNumber.toInteger() : 1
+def releaseSigningConfigured = signingStoreFile != null && signingStorePassword != null &&
+        signingKeyAlias != null && signingKeyPassword != null
 
 android {
     namespace "com.bytesnrust.spiriteddrive"
@@ -17,8 +21,8 @@ android {
         applicationId "com.bytesnrust.spiriteddrive"
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName "0.13.1"
+        versionCode parsedRunNumber
+        versionName ciRunNumber != null && ciRunNumber.isInteger() ? "0.13.1-build.${ciRunNumber}" : "0.13.1"
 
         ndk {
             abiFilters "armeabi-v7a"
@@ -52,7 +56,7 @@ android {
 
     signingConfigs {
         release {
-            if (signingStoreFile != null) {
+            if (releaseSigningConfigured) {
                 storeFile file(signingStoreFile)
                 storePassword signingStorePassword
                 keyAlias signingKeyAlias
@@ -64,7 +68,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            signingConfig releaseSigningConfigured ? signingConfigs.release : signingConfigs.debug
         }
     }
 }

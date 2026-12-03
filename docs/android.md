@@ -38,9 +38,25 @@ On Windows, run `.\gradlew.bat --no-daemon :app:assembleDebug`. The first build 
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+The Android build uses version code `GITHUB_RUN_NUMBER` in Actions (with `1` as the local fallback) and a readable version name such as `0.13.1-build.123`. This makes later CI builds installable as upgrades instead of being rejected for reusing version code `1`.
+
+## Release signing and upgrades
+
+Release APKs use one stable private-key keystore so Android accepts updates over an installed release build. Never commit the keystore or its passwords. Generate one locally, for example:
+
+```sh
+keytool -genkeypair -v -keystore spirited-drive-release.jks -alias spirited-drive \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w 0 spirited-drive-release.jks > spirited-drive-release.jks.base64
+```
+
+Add the base64 contents as the repository secret `ANDROID_KEYSTORE_BASE64` and the keystore password as `ANDROID_KEYSTORE_PASSWORD`. The workflow reads those secrets only on `main` release builds, verifies the APK signature, and uses the same password for the single private-key entry. If the secrets are absent, local and CI release builds fall back to the debug key for testing; those APKs are not suitable for upgrading a release signed with the stable key.
+
+An APK signed with a different key cannot update an existing installation. If the currently installed build was signed with an older debug or other key, uninstall it once, install the stable-key release, and keep the keystore safe for all future builds. Installing later stable-key builds can then use `adb install -r`.
+
 ## GitHub Actions artifact
 
-The Android-only workflow, [`.github/workflows/android.yml`](../.github/workflows/android.yml), runs on pull requests, pushes to `main`, or manual dispatches. This avoids duplicate builds from both a branch push and its pull-request event. It installs the pinned Android SDK/NDK/CMake components, runs `./gradlew --no-daemon :app:assembleDebug` from `android/`, and uploads `shield-tablet-armv7-debug` for 14 days. On pushes to `main` and manual dispatches targeting `main`, it also signs `:app:assembleRelease` with the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets, verifies the APK signature, and uploads `shield-tablet-armv7-release-signed` for 14 days. The signing step runs only on `main`; PR builds continue to produce the debug artifact without using signing secrets. The workflow expects one private-key entry in the keystore and uses the configured password for both the keystore and key. Open the repository's [Android debug APK workflow runs](https://github.com/dleer/spirited-drive/actions/workflows/android.yml), select a successful run, and download the artifact from its **Artifacts** section.
+The Android-only workflow, [`.github/workflows/android.yml`](../.github/workflows/android.yml), runs on pull requests, pushes to `main`, or manual dispatches. This avoids duplicate builds from both a branch push and its pull-request event. It installs the pinned Android SDK/NDK/CMake components, runs `./gradlew --no-daemon :app:assembleDebug` from `android/`, and uploads `shield-tablet-armv7-debug` for 14 days. On pushes to `main` and manual dispatches targeting `main`, it also builds `:app:assembleRelease`; when the stable secrets are present that APK uses the repository keystore, and otherwise it uses the debug key as a test fallback. The workflow verifies the APK signature and uploads `shield-tablet-armv7-release` for 14 days. The signing step runs only on `main`; PR builds continue to produce the debug artifact without using signing secrets. The workflow expects one private-key entry in the keystore and uses the configured password for both the keystore and key. Open the repository's [Android debug APK workflow runs](https://github.com/dleer/spirited-drive/actions/workflows/android.yml), select a successful run, and download the artifact from its **Artifacts** section.
 
 ## Validation status
 
