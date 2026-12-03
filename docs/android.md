@@ -8,7 +8,7 @@ This is the experimental Android port for the NVIDIA Shield Tablet (Tegra K1, 32
 - You need your own PC copy of *The Need for Speed Special Edition* (1996) and its game files. This project does not distribute them.
 - Pull requests and non-`main` branches produce a debug APK for installation and testing. Pushes to `main` and manual workflow runs on `main` also produce a signed release-variant APK for device testing. Signing does not make it a Play Store release. The native code is configured with `TNFS_RELEASE=ON`, so it has no source-tree data fallback. Update checks and anonymous version/system counts are enabled; optional usage data remains opt-in.
 - The new-install default is Stock '96, and Android defaults to two render workers. Other modes remain available. Stock's existing profile uses the lowest render scale and disables the Restomod-only effects.
-- The app uses SDL's gamepad path for standard buttons and axes. Start pauses a race; gamepad Back maps to Escape for race-menu navigation, and Android system Back is forwarded to SDL as Escape. The owner reports that basic original Shield Gamepad controls work on the tablet; these navigation changes await retesting on the updated APK.
+- The app uses SDL's gamepad path for standard buttons and axes. Start pauses a race; Android system Back and Shield Gamepad Back both send Escape. Escape opens the in-race menu during a running race, or exits the pause and opens the menu if the race is already paused. The owner reports that basic original Shield Gamepad controls work on the tablet; this Back-button fallback awaits device retesting.
 
 ## Using your game data
 

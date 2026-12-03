@@ -31,7 +31,7 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 - **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
 - **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
 
-All three modes are available in the Android app. The owner reports that the original Shield Gamepad's basic controls work on the tablet; the tested APK had Start/Back and name-entry issues, which this update addresses pending device retesting. You can switch modes at any time from Game Mode, and each mode keeps its own settings.
+All three modes are available in the Android app. The owner reports that the original Shield Gamepad's basic controls work on the tablet. Gamepad Back now follows the same Escape path as Android system Back; Start pauses a race, while Back opens the in-race menu directly or exits the pause into that menu. This mapping still needs retesting on the tablet. You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
 ## What Restomod adds
 

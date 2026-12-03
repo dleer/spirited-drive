@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Environment;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 
 import org.libsdl.app.SDLActivity;
@@ -22,6 +23,37 @@ public final class ShieldActivity extends SDLActivity {
     public void onBackPressed() {
         SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
         SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+    }
+
+    private static boolean isGamepadBack(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
+            return true;
+        }
+        if (event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
+            return false;
+        }
+        int source = event.getSource();
+        if (source == InputDevice.SOURCE_UNKNOWN) {
+            InputDevice device = InputDevice.getDevice(event.getDeviceId());
+            if (device != null) {
+                source = device.getSources();
+            }
+        }
+        return (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isGamepadBack(event)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+            } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
