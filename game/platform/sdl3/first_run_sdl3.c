@@ -376,7 +376,11 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
     bool done = skipped;
     while (!done) {
+#ifdef __ANDROID__
+        if (!pick_folder(chosen, sizeof chosen)) break;
+#else
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) break;
+#endif
         told.retries = picks++;
         if (kind == WIZARD_ISO) {   /* a file that is not an ISO image: renamed, cut short, empty */
             const int readable = iso_readable_or_ask(chosen);
