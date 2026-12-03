@@ -195,7 +195,8 @@ bool platform_poll_events(void)
             event.type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED || event.type == SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED)
             sdl3_vsync_display_changed();   /* port: the display's refresh may be another one now */
         if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) key_latch_clear(), mouse_latch = 0, mouse_latch_seen = false, mouse_new = 0, input_script_watch_reset();
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+                key_latch_clear(), mouse_latch = 0, mouse_latch_seen = false, mouse_new = 0, mouse_buttons &= ~PLATFORM_MOUSE_LEFT, input_script_watch_reset();
             sdl3_window_focused = event.type == SDL_EVENT_WINDOW_FOCUS_GAINED;
             sdl3_cursor_apply();
             continue;
@@ -211,6 +212,21 @@ bool platform_poll_events(void)
                 : event.button.button == SDL_BUTTON_RIGHT ? PLATFORM_MOUSE_RIGHT : 0;
             mouse_buttons = event.button.down ? (mouse_buttons | bit) : (mouse_buttons & ~bit);
             if (event.button.down) mouse_latch |= bit, mouse_latch_at = SDL_GetTicks(), mouse_new |= bit, mouse_new_at = mouse_latch_at;   /* port: a tap shorter than a poll still reads as a press (as the keys' latch does) */
+        }
+        if (event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION || event.type == SDL_EVENT_FINGER_UP) {
+            SDL_ConvertEventToRenderCoordinates(sdl3_renderer, &event);
+            mouse_x = event.tfinger.x;
+            mouse_y = event.tfinger.y;
+            mouse_moved = true;
+            if (event.type == SDL_EVENT_FINGER_DOWN) {
+                mouse_buttons |= PLATFORM_MOUSE_LEFT;
+                mouse_latch |= PLATFORM_MOUSE_LEFT;
+                mouse_latch_at = SDL_GetTicks();
+                mouse_new |= PLATFORM_MOUSE_LEFT;
+                mouse_new_at = mouse_latch_at;
+            } else if (event.type == SDL_EVENT_FINGER_UP) {
+                mouse_buttons &= ~PLATFORM_MOUSE_LEFT;
+            }
         }
         if (event.type == SDL_EVENT_MOUSE_WHEEL) wheel_notches += event.wheel.y > 0 ? 1 : event.wheel.y < 0 ? -1 : 0;
         if (event.type == SDL_EVENT_TEXT_INPUT) sdl3_text_push_utf8(event.text.text);

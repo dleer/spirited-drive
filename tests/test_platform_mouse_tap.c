@@ -15,6 +15,15 @@ static void button(bool down, Uint8 which)
     CHECK(SDL_PushEvent(&event));
 }
 
+static void finger(Uint32 type, float x, float y)
+{
+    SDL_Event event = { 0 };
+    event.type = type;
+    event.tfinger.x = x;
+    event.tfinger.y = y;
+    CHECK(SDL_PushEvent(&event));
+}
+
 static unsigned read_buttons(void)
 {
     int x, y;
@@ -28,6 +37,13 @@ int main(void)
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
     PlatformConfig config = { 640, 480, "test", 0, 0, 0 };
     CHECK(platform_init(&config));
+    CHECK(platform_poll_events());
+    CHECK_EQ_INT((int)read_buttons(), 0);
+    /* Android can deliver touch directly as finger events rather than synthesized mouse events. */
+    finger(SDL_EVENT_FINGER_DOWN, 0.25f, 0.5f);
+    finger(SDL_EVENT_FINGER_UP, 0.25f, 0.5f);
+    CHECK(platform_poll_events());
+    CHECK_EQ_INT((int)(read_buttons() & PLATFORM_MOUSE_LEFT), PLATFORM_MOUSE_LEFT);
     CHECK(platform_poll_events());
     CHECK_EQ_INT((int)read_buttons(), 0);
     /* down and up in one poll: the state at the end says up, the click is not lost */
