@@ -1,41 +1,49 @@
 # Android: NVIDIA Shield Tablet
 
-This is the initial Android port path for the NVIDIA Shield Tablet (Tegra K1, 32-bit ARM, Android 7.0/API 24, 2 GB RAM) and its original Shield Gamepad. It adds a game-only SDL3 Android app; the desktop track editor is not part of the Android package. Android builds use API 24 as the minimum and the `armeabi-v7a` ABI, tuned for Cortex-A15. Newer CPUs can run this binary when they support 32-bit ARM apps; 64-bit-only devices need a separate ABI build.
+This is the experimental Android port for the NVIDIA Shield Tablet (Tegra K1, 32-bit ARM, Android 7.0/API 24, 2 GB RAM) and its original Shield Gamepad. It packages the existing game engine with SDL3's Android runtime as a game-only app. The desktop track editor and development tools are not in the APK. The build targets API 24 and the `armeabi-v7a` ABI, tuned for Cortex-A15; newer CPUs can run it if they support 32-bit ARM apps, while 64-bit-only devices need a separate ABI build.
 
-## Port plan and implementation
+## What the APK includes
 
-- The game remains the existing C99 engine and SDL3 renderer, hosted by SDL3's Android Activity. The Android Gradle project builds only the `tnfs` game target as `libmain.so`.
-- CMake uses SDL3's Android build from the pinned SDL 3.4.10 release. Gradle fetches that exact SDL revision as part of the build.
-- On first start, Android's Storage Access Framework lets the player choose their own PC Special Edition game-data folder. Java copies it in bounded-memory chunks to a temporary app-private directory; the existing native validation and import flow then installs it into the app's private user data. The temporary copy is removed after import.
-- SDL's existing gamepad path is retained. It already enumerates SDL gamepads and maps standard gamepad buttons and axes to the game's menu and driving controls. No Shield-specific remapping is applied without evidence from the physical controller.
-- The new-install default is Stock '96, and Android defaults to two render workers. The other modes remain available. Stock's existing profile uses the lowest render scale and disables the Restomod-only effects.
+- The APK contains the Android activity, the native `tnfs` game target, and SDL3. It does not contain EA game data, the original game executable, a desktop editor, or other desktop builds.
+- You need your own PC copy of *The Need for Speed Special Edition* (1996) and its game files. This project does not distribute them.
+- This is a debug APK for installation and testing, not a Play Store or signed release package. Its native code is configured with `TNFS_RELEASE=ON`, so it has no source-tree data fallback. Update checks and anonymous version/system counts are enabled; optional usage data remains opt-in.
+- The new-install default is Stock '96, and Android defaults to two render workers. Other modes remain available. Stock's existing profile uses the lowest render scale and disables the Restomod-only effects.
+- The app uses SDL's existing gamepad path for standard buttons and axes. No Shield-specific remapping has been added; the original Shield Gamepad has not yet been tested on hardware.
+
+## Importing your game data
+
+On first start, the Android Storage Access Framework opens a folder picker. Choose the folder containing the files from your own PC Special Edition game. The app does not request broad shared-storage access.
+
+The Android activity reads the selected folder through the document provider and copies it using a 64 KiB buffer into a temporary directory in app-private storage. The existing native validation and import flow then installs the accepted files into the app's private user data. The temporary copy is removed after the import attempt; the selected source folder is not modified. The picker can be used again if the import fails.
 
 ## Build
 
-Install JDK 17 and Android SDK command-line tools. Set `ANDROID_HOME` or `ANDROID_SDK_ROOT`, then install the pinned SDK components:
+The app's minimum Android version is API 24; it compiles against API 35 and builds only `armeabi-v7a`. CI uses JDK 17, Gradle 8.12, Android build-tools 35.0.0, NDK 28.2.13676358, and CMake 3.31.6. CMake builds the pinned SDL 3.4.10 source; Gradle fetches that exact SDL revision on the first build.
+
+For a local build, install JDK 17 and Android SDK command-line tools. Set `ANDROID_HOME` or `ANDROID_SDK_ROOT`, then install the pinned SDK components:
 
 ```text
 sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
 ```
 
-From `android/`, run the checked-in Gradle wrapper (`8.12`):
+From `android/`, run the checked-in Gradle wrapper:
 
 ```sh
-./gradlew :app:assembleDebug
+./gradlew --no-daemon :app:assembleDebug
 ```
 
-On Windows, run `.\gradlew.bat :app:assembleDebug`. The first build clones SDL into the ignored `android/SDL/` directory and checks its pinned commit. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it on a connected device with:
+On Windows, run `.\gradlew.bat --no-daemon :app:assembleDebug`. The first build clones SDL into the ignored `android/SDL/` directory and checks its pinned commit. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it on a connected device with:
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The app requests access to the selected folder through Android's document picker; it does not request broad shared-storage access. Keep the original game data on the tablet or a connected storage device before importing it. This project does not distribute EA game data.
+## GitHub Actions artifact
+
+The Android-only workflow, [`.github/workflows/android.yml`](../.github/workflows/android.yml), runs on every push, pull request, or manual dispatch. It installs the pinned Android SDK/NDK/CMake components, runs `./gradlew --no-daemon :app:assembleDebug` from `android/`, and uploads the APK as `shield-tablet-armv7-debug` for 14 days. Open the repository's [Android debug APK workflow runs](https://github.com/dleer/spirited-drive/actions/workflows/android.yml), select a successful run, and download the artifact from its **Artifacts** section. The artifact is a CI build, not a release download.
 
 ## Validation status
 
-The Android source/build configuration has not been built in this environment because the Android SDK, NDK, Gradle, CMake, Ninja, native compiler and ADB are unavailable. The Shield Tablet and original Shield Gamepad are also not connected, so launch, frame pacing, memory use, storage import and controller mapping remain to be verified on hardware. A successful desktop build or Android emulator run is not evidence of physical Shield compatibility.
-
-GitHub Actions also builds this debug APK on pushes, pull requests, and manual dispatch; download the `shield-tablet-armv7-debug` artifact from the run. The workflow is `.github/workflows/android.yml`.
+GitHub Actions successfully built the `armeabi-v7a` debug APK in the linked run. This confirms that the Android package compiled and was produced; the workflow does not launch it in an emulator or test it on a physical device. No local build was run. The NVIDIA Shield Tablet and original Shield Gamepad have not been tested, so app launch, folder import on-device, frame pacing, memory use, and controller mapping remain unverified. A successful CI build is not evidence of physical Shield compatibility.
 
 On the tablet, verify first-run folder import, relaunch with saved data/settings, menu navigation, acceleration/braking/steering, face and shoulder buttons, pause/resume, and a complete race. Check stability and frame pacing first in Stock '96, then in the other profiles; reduce effects if the Tegra K1 or 2 GB memory budget is exceeded.
