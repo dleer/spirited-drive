@@ -3,6 +3,8 @@ name: Android APK builds
 
 on:
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 

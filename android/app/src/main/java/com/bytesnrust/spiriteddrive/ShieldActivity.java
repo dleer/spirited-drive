@@ -18,9 +18,7 @@ import java.io.InputStream;
 public final class ShieldActivity extends SDLActivity {
     private static final int PICK_GAME_FOLDER_MESSAGE = 0x8001;
     private static final int CLEAN_GAME_FOLDER_MESSAGE = 0x8002;
-    private static final int PICK_GAME_ISO_MESSAGE = 0x8003;
     private static final int PICK_GAME_FOLDER_REQUEST = 0x5344;
-    private static final int PICK_GAME_ISO_REQUEST = 0x5345;
     private static final String[] DOCUMENT_COLUMNS = {
         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -49,24 +47,6 @@ public final class ShieldActivity extends SDLActivity {
             }
             return true;
         }
-        if (command == PICK_GAME_ISO_MESSAGE) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
-                    "application/x-cd-image",
-                    "application/x-iso9660-image",
-                    "application/octet-stream"
-                });
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivityForResult(intent, PICK_GAME_ISO_REQUEST);
-            } catch (Exception error) {
-                Toast.makeText(this, "No Android file picker is available", Toast.LENGTH_LONG).show();
-                nativeGameFolderResult(false, "No Android file picker is available");
-            }
-            return true;
-        }
         if (command == CLEAN_GAME_FOLDER_MESSAGE) {
             new Thread(() -> {
                 boolean succeeded = true;
@@ -85,8 +65,7 @@ public final class ShieldActivity extends SDLActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        final boolean iso = requestCode == PICK_GAME_ISO_REQUEST;
-        if (requestCode != PICK_GAME_FOLDER_REQUEST && !iso) {
+        if (requestCode != PICK_GAME_FOLDER_REQUEST) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
         }
@@ -104,12 +83,8 @@ public final class ShieldActivity extends SDLActivity {
                 if (!destination.mkdirs() && !destination.isDirectory()) {
                     throw new IOException("Could not create the private import folder");
                 }
-                if (iso) {
-                    copyFile(selected, new File(destination, "selected.iso"));
-                } else {
-                    String documentId = DocumentsContract.getTreeDocumentId(selected);
-                    copyDirectory(selected, documentId, destination);
-                }
+                String documentId = DocumentsContract.getTreeDocumentId(selected);
+                copyDirectory(selected, documentId, destination);
             } catch (Exception error) {
                 failure = error.getMessage() == null ? error.toString() : error.getMessage();
             }

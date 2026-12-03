@@ -6,7 +6,7 @@
 #include <SDL3/SDL_system.h>
 #include <jni.h>
 
-enum { PICK_GAME_FOLDER_MESSAGE = 0x8001, CLEAN_GAME_FOLDER_MESSAGE = 0x8002, PICK_GAME_ISO_MESSAGE = 0x8003 };
+enum { PICK_GAME_FOLDER_MESSAGE = 0x8001, CLEAN_GAME_FOLDER_MESSAGE = 0x8002 };
 
 static SDL_AtomicInt picker_done;
 static SDL_AtomicInt cleanup_done;
@@ -124,11 +124,6 @@ static bool pick_game_data(char *out, size_t out_size, int message, const char *
 bool platform_android_pick_game_folder(char *out, size_t out_size)
 {
     return pick_game_data(out, out_size, PICK_GAME_FOLDER_MESSAGE, NULL);
-}
-
-bool platform_android_pick_game_iso(char *out, size_t out_size)
-{
-    return pick_game_data(out, out_size, PICK_GAME_ISO_MESSAGE, "selected.iso");
 }
 
 void platform_android_cleanup_game_folder(void)

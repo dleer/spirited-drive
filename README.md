@@ -88,7 +88,7 @@ This repository provides Android APKs for testing, targeting Android 7.0/API 24 
 
 Open a successful [Android APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact, or the signed `shield-tablet-armv7-release-signed` artifact from a `main` run. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
 
-On first start, choose either the folder containing your own PC Special Edition game files or a single ISO image using Android's picker. See [Importing your game data](docs/android.md#importing-your-game-data) for details.
+On first start, choose the folder containing your own PC Special Edition game files using Android's picker. See [Importing your game data](docs/android.md#importing-your-game-data) for details.
 
 ## You need the original game
 
