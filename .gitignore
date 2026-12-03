@@ -2,6 +2,11 @@
 original/
 .cache/
 build/
+android/.gradle/
+android/SDL/
+android/local.properties
+android/app/.cxx/
+android/app/build/
 reference/
 !tests/mods/reference/
 __pycache__/

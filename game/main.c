@@ -70,6 +70,10 @@
 #include <time.h>
 #include <string.h>
 
+#ifdef __ANDROID__
+#include <SDL3/SDL_main.h>
+#endif
+
 typedef struct {
     const char *data_root;
     int data_explicit;   /* --data was given */
@@ -303,10 +307,19 @@ static int run_drive(const Options *opt)
 /* 00437540: the game's main(). */
 /* port: where the first seconds go, in the log: milliseconds since the process started, at each step of the start (the first-run setup included) (a new install's first start once sat black for eight seconds) */
 static struct timespec process_start;
+static void startup_time(struct timespec *time)
+{
+#ifdef __ANDROID__
+    (void)clock_gettime(CLOCK_MONOTONIC, time);
+#else
+    (void)timespec_get(time, TIME_UTC);
+#endif
+}
+
 static void startup_note(const char *step)
 {
     struct timespec now;
-    timespec_get(&now, TIME_UTC);
+    startup_time(&now);
     port_log("startup: %s at %ld ms\n", step, (long)((now.tv_sec - process_start.tv_sec) * 1000 + (now.tv_nsec - process_start.tv_nsec) / 1000000));
 }
 
@@ -446,7 +459,7 @@ static int update_check_command(void)
 
 int main(int argc, char **argv)
 {
-    timespec_get(&process_start, TIME_UTC);
+    startup_time(&process_start);
     platform_set_fullscreen_toggle(fullscreen_toggle_now);   /* Alt+Enter (Cmd+Ctrl+F on macOS) */
     win_console_attach(argc, argv);   /* Windows release: a GUI program, its output goes to the shell that started it, or to a console of --console's own */
     Options opt;

@@ -1,5 +1,5 @@
 /* port (profiles): what the first start's "Pick your profile" window shows: the order of the three profiles (least change to most, the order of the Game
- * Mode selector), the one Return and Escape take (Restored '96, the middle one), and the window's own text. Game Mode keeps the short lines of
+ * Mode selector), the platform's default for Return and Escape, and the window's own text. Game Mode keeps the short lines of
  * port_profile.c; this window says in a few words what each one changes. No SDL: first_run_sdl3.c shows it, a test pins it. */
 #ifndef TNFS_FIRST_PROFILE_H
 #define TNFS_FIRST_PROFILE_H
@@ -8,7 +8,11 @@
 
 #include <stddef.h>
 
+#ifdef __ANDROID__
+enum { FIRST_PROFILE_COUNT = 3, FIRST_PROFILE_DEFAULT = 0 };   /* a conservative first-run default for the tablet */
+#else
 enum { FIRST_PROFILE_COUNT = 3, FIRST_PROFILE_DEFAULT = 1 };   /* the index in the order of the profile Return and Escape take */
+#endif
 
 /* the three profiles in the order the window lists them (buttons left to right) */
 void first_profile_order(Profile out[FIRST_PROFILE_COUNT]);

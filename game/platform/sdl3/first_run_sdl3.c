@@ -17,6 +17,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef __ANDROID__
+#include "platform/sdl3/platform_android_storage.h"
+#endif
+
 bool first_run_user_copy(char *out, size_t out_size)
 {
     char dir[1024];
@@ -133,6 +137,7 @@ static void choose_profile(void)
     told.mode = port_profile_key(order[pressed]);
 }
 
+#ifndef __ANDROID__
 typedef struct {
     SDL_AtomicInt done;   /* the dialog may answer on a thread of its own */
     bool failed;          /* no chooser could be shown (a cancel is not a failure) */
@@ -167,16 +172,22 @@ static bool wait_picked(Picked *p, char *out, size_t out_size)
     snprintf(out, out_size, "%s", p->path);
     return p->path[0] != '\0';
 }
+#endif
 
 /* the folder the player picks ("" when none) */
 static bool pick_folder(char *out, size_t out_size)
 {
+#ifdef __ANDROID__
+    return platform_android_pick_game_folder(out, out_size);
+#else
     Picked p = { 0 };
     SDL_ShowOpenFolderDialog(picked_path, &p, NULL, NULL, false);
     return wait_picked(&p, out, out_size);
+#endif
 }
 
 /* port (ISO): the .iso file the player picks ("" when none), one filter, no multiple selection */
+#ifndef __ANDROID__
 static bool pick_iso(char *out, size_t out_size)
 {
     static const SDL_DialogFileFilter FILTERS[] = { { "CD image", "iso" } };
@@ -209,12 +220,16 @@ static int draw_bar(void *user, int64_t bytes)
     SDL_RenderPresent(b->renderer);
     return 1;
 }
+#endif
 
 typedef enum { WIZARD_FOLDER, WIZARD_ISO } WizardSource;
 
 /* the copy of a folder, or of the folder `root` inside an image, with the bar */
 static bool copy_with_bar(WizardSource kind, const char *src, const char *root, const char *dest)
 {
+#ifdef __ANDROID__
+    return kind == WIZARD_ISO ? data_copy_iso(src, root, dest, NULL, NULL) : data_copy_tree(src, dest, NULL, NULL);
+#else
     Bar bar = { NULL, NULL, kind == WIZARD_ISO ? data_copy_iso_size(src, root) : data_copy_size(src) };
     const bool window = SDL_CreateWindowAndRenderer(GAME_NAME ": copying the game's files", 480, 104, 0, &bar.window, &bar.renderer);
     if (!window) port_log("first run: no window for the progress bar (%s): copying without\n", SDL_GetError());
@@ -222,6 +237,7 @@ static bool copy_with_bar(WizardSource kind, const char *src, const char *root, 
     const bool ok = (kind == WIZARD_ISO ? data_copy_iso(src, root, dest, progress, &bar) : data_copy_tree(src, dest, progress, &bar)) != 0;
     if (window) SDL_DestroyRenderer(bar.renderer), SDL_DestroyWindow(bar.window);
     return ok;
+#endif
 }
 
 /* A file chosen as an ISO image that cannot be read as one: asks. 1 it reads, 0 choose again, -1 quit. */
@@ -261,7 +277,17 @@ static bool install_chosen(WizardSource kind, const char *chosen, const char *de
     DataCheck c;
     (void)(kind == WIZARD_ISO ? data_check_iso(chosen, &c) : data_check(chosen, &c));   /* the folder that holds the files (one level down, perhaps) */
     const char *const root = kind == WIZARD_ISO ? c.root : (c.root[0] != '\0' ? c.root : chosen);
-    const bool ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest);
+    bool ok;
+#ifdef __ANDROID__
+    if (kind == WIZARD_FOLDER && strcmp(root, chosen) == 0) {
+        ok = SDL_RenamePath(chosen, dest);
+        if (!ok) ok = copy_with_bar(kind, root, "", dest);
+    } else {
+        ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest);
+    }
+#else
+    ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest);
+#endif
     if (ok && c.matched != c.total) (void)data_mark_accepted(dest, &c);   /* Use it anyway: the next start must not ask again */
     if (ok && !port_settings_profile_chosen()) choose_profile();   /* a file that already names a profile (a reinstall) keeps it */
     if (!ok) {
@@ -308,16 +334,40 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const Uint64 began = SDL_GetTicks();
     told = (UsageWizard){ 0 };
     port_usage_where("wizard", NULL, NULL);   /* an install that shares already and runs the wizard again */
+#ifdef __ANDROID__
+    static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_QUIT };
+    const char *const start_text =
+        "This game needs the files of your own copy of The Need for Speed Special Edition (PC, 1996).\n\n"
+        "Choose the folder containing the CD files. They are copied into this game's private storage.\n\n"
+        "The game checks for updates and sends anonymous counts (version and system only). To turn this off: "
+        "Customize Game, page 3, Updates and statistics.";
+#else
     static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
+    const char *const start_text = FIRST_RUN_START_TEXT;
+#endif
     bool shown = false;
-    const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
+    const int start = ask_seen(GAME_NAME, start_text, START,
+#ifdef __ANDROID__
+                               2,
+#else
+                               3,
+#endif
+                               &shown);
     if (shown && seen != NULL) seen();
+#ifdef __ANDROID__
+    if (start != 0) {
+#else
     if (start != 0 && start != 1) {
+#endif
         wizard_tell("quit", (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
         return false;
     }
+#ifdef __ANDROID__
+    const WizardSource kind = WIZARD_FOLDER;
+#else
     const WizardSource kind = start == 1 ? WIZARD_ISO : WIZARD_FOLDER;
+#endif
     const char *const what = kind == WIZARD_ISO ? "image" : "folder";
     told.source = kind == WIZARD_ISO ? "iso" : "folder";
     int picks = 0;
@@ -354,6 +404,9 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const int usage = ok && ask_usage ? ask_for_usage() : -1;
     if (usage >= 0 && answered != NULL) answered(usage);
     wizard_tell(ok ? "done" : done ? "copy_failed" : "quit", seconds);
+#ifdef __ANDROID__
+    platform_android_cleanup_game_folder();
+#endif
     SDL_Quit();
     return ok;
 }

@@ -22,6 +22,10 @@ nix develop .#web -c sh -c 'emcmake cmake -S . -B build/web -G Ninja && cmake --
 
 Serve `build/web/` over HTTP (`python3 -m http.server -d build/web`) and open `tnfs.html`.
 
+## Android
+
+The experimental NVIDIA Shield Tablet port uses SDL3's Android project and targets Android 7.0/API 24+, 32-bit ARM (`armeabi-v7a`) with Cortex-A15 as the CPU floor. It requires the Android SDK, NDK and Gradle; setup, build/install commands, and device-test status are in [android.md](android.md).
+
 `-DTNFS_RELEASE=ON` builds for distribution: no fallbacks to the source tree's data.
 Only such a build carries a bare version number (from its tag) and may ask `api.bytesnrust.com` for updates or send the anonymous counters; any other build is `-dev` and sends nothing. `TNFS_NO_SEND=1` keeps a release build silent too (the tests and CI set it).
 

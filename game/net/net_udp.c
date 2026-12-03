@@ -177,6 +177,9 @@ int32_t net_udp_random(uint32_t *out)
     if (rand_s(&r) != 0) return 0;
     *out = r;
     return 1;
+#elif defined(__ANDROID__)
+    arc4random_buf(out, sizeof *out);
+    return 1;
 #else
     return getentropy(out, sizeof *out) == 0;
 #endif

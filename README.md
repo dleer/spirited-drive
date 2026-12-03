@@ -93,6 +93,7 @@ Download the file for your system from the [latest release](https://github.com/B
 | Windows 10 or 11, 64-bit | `-setup.exe` (no administrator needed), or the `.zip` |
 | Debian 12, Ubuntu 22.04 or newer, Linux Mint | `.deb` |
 | Other Linux distributions, 64-bit | `.AppImage` |
+| Android 7.0 or later, 32-bit ARM | Experimental APK built from source; no APK in current releases |
 
 On the first start, point the game at your CD, a folder with its files, or an ISO image. The apps are not signed yet, so macOS and Windows ask you to allow them the first time. Step by step, with what to do if something goes wrong: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**.
 
@@ -112,6 +113,7 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 
 - Something wrong? [Open an issue](https://github.com/BytesNRust/spirited-drive/issues) and attach `spirited-drive.log` (**Customize Game**, page 3, **Open the log folder**). Please don't attach files from the original game.
 - [Playing](docs/playing.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md) · [Network races](docs/online.md) · [Modding](docs/modding.md) · [Building from source](docs/building.md)
+- [Android / NVIDIA Shield Tablet](docs/android.md)
 
 ## Thanks
 
