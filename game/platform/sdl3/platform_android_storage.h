@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-bool platform_android_pick_game_folder(char *out, size_t out_size);
-void platform_android_cleanup_game_folder(void);
+/* Returns newline-separated candidate roots; native validation selects a complete installation. */
+bool platform_android_find_game_data_candidates(char *out, size_t out_size, char *error, size_t error_size);
 
 #endif

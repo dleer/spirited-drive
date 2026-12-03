@@ -23,10 +23,16 @@
 
 bool first_run_user_copy(char *out, size_t out_size)
 {
+#ifdef __ANDROID__
+    (void)out;
+    (void)out_size;
+    return false;
+#else
     char dir[1024];
     if (!platform_user_dir(dir, sizeof dir)) return false;   /* --user DIR, $TNFS_PREF_DIR or the OS's: the same one as the settings and the log */
     snprintf(out, out_size, "%sgamedata", dir);
     return true;
+#endif
 }
 
 /* Windows' message box puts the first button on the right; the labels are listed left to right (the profile window's Stock, Restored, Restomod): there the order is asked for.
@@ -174,19 +180,15 @@ static bool wait_picked(Picked *p, char *out, size_t out_size)
 }
 #endif
 
+#ifndef __ANDROID__
 /* the folder the player picks ("" when none) */
 static bool pick_folder(char *out, size_t out_size)
 {
-#ifdef __ANDROID__
-    return platform_android_pick_game_folder(out, out_size);
-#else
     Picked p = { 0 };
     SDL_ShowOpenFolderDialog(picked_path, &p, NULL, NULL, false);
     return wait_picked(&p, out, out_size);
-#endif
 }
 
-#ifndef __ANDROID__
 /* port (ISO): the .iso file the player picks ("" when none), one filter, no multiple selection */
 static bool pick_iso(char *out, size_t out_size)
 {
@@ -224,14 +226,12 @@ static int draw_bar(void *user, int64_t bytes)
 }
 #endif
 
+#ifndef __ANDROID__
 typedef enum { WIZARD_FOLDER, WIZARD_ISO } WizardSource;
 
 /* the copy of a folder, or of the folder `root` inside an image, with the bar */
 static bool copy_with_bar(WizardSource kind, const char *src, const char *root, const char *dest)
 {
-#ifdef __ANDROID__
-    return kind == WIZARD_ISO ? data_copy_iso(src, root, dest, NULL, NULL) : data_copy_tree(src, dest, NULL, NULL);
-#else
     Bar bar = { NULL, NULL, kind == WIZARD_ISO ? data_copy_iso_size(src, root) : data_copy_size(src) };
     const bool window = SDL_CreateWindowAndRenderer(GAME_NAME ": copying the game's files", 480, 104, 0, &bar.window, &bar.renderer);
     if (!window) port_log("first run: no window for the progress bar (%s): copying without\n", SDL_GetError());
@@ -239,7 +239,6 @@ static bool copy_with_bar(WizardSource kind, const char *src, const char *root, 
     const bool ok = (kind == WIZARD_ISO ? data_copy_iso(src, root, dest, progress, &bar) : data_copy_tree(src, dest, progress, &bar)) != 0;
     if (window) SDL_DestroyRenderer(bar.renderer), SDL_DestroyWindow(bar.window);
     return ok;
-#endif
 }
 
 /* A file chosen as an ISO image that cannot be read as one: asks. 1 it reads, 0 choose again, -1 quit. */
@@ -261,8 +260,9 @@ static int ask_unexpected(const char *chosen, const DataCheck *c, WizardSource k
     snprintf(text, sizeof text, "%s\n\n%d of the %d key files are as in The Need for Speed SE (PC); %d are missing and %d are different.\n\n%s"
                                 "It may be another edition, a modified copy, or the wrong %s.\n\n%s",
              chosen, c->matched, c->total, c->missing, c->different,
-             c->first_different ? "NFS_WIN.EXE is one of the different files: it is not the PC Special Edition's, and the game will not start with it.\n\n" : "", what,
-             data_can_use_anyway(c) ? "Use anyway keeps it as it is; the other button lets you choose again." : "Choose the folder or image of the PC Special Edition CD.");
+             c->first_different ? "NFS_WIN.EXE is one of the different files: it is not the PC Special Edition's, and the game will not start with it.\n\n" : "",
+             what, data_can_use_anyway(c) ? "Use anyway keeps it as it is; the other button lets you choose again."
+                                           : "Choose the folder or image of the PC Special Edition CD.");
     static const char *const OTHER_FOLDER[] = { FIRST_RUN_BUTTON_OTHER_FOLDER, FIRST_RUN_BUTTON_ANYWAY, FIRST_RUN_BUTTON_QUIT };
     static const char *const OTHER_IMAGE[] = { FIRST_RUN_BUTTON_OTHER_IMAGE, FIRST_RUN_BUTTON_ANYWAY, FIRST_RUN_BUTTON_QUIT };
     static const char *const OTHER_NONE_FOLDER[] = { FIRST_RUN_BUTTON_OTHER_FOLDER, FIRST_RUN_BUTTON_QUIT };
@@ -279,17 +279,7 @@ static bool install_chosen(WizardSource kind, const char *chosen, const char *de
     DataCheck c;
     (void)(kind == WIZARD_ISO ? data_check_iso(chosen, &c) : data_check(chosen, &c));   /* the folder that holds the files (one level down, perhaps) */
     const char *const root = kind == WIZARD_ISO ? c.root : (c.root[0] != '\0' ? c.root : chosen);
-    bool ok;
-#ifdef __ANDROID__
-    if (kind == WIZARD_FOLDER && strcmp(root, chosen) == 0) {
-        ok = SDL_RenamePath(chosen, dest);
-        if (!ok) ok = copy_with_bar(kind, root, "", dest);
-    } else {
-        ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest);
-    }
-#else
-    ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest);
-#endif
+    const bool ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest);
     if (ok && c.matched != c.total) (void)data_mark_accepted(dest, &c);   /* Use it anyway: the next start must not ask again */
     if (ok && !port_settings_profile_chosen()) choose_profile();   /* a file that already names a profile (a reinstall) keeps it */
     if (!ok) {
@@ -300,6 +290,7 @@ static bool install_chosen(WizardSource kind, const char *chosen, const char *de
     }
     return ok;
 }
+#endif
 
 void first_run_tell(const char *title, const char *text)
 {
@@ -317,6 +308,7 @@ void first_run_tell(const char *title, const char *text)
 
 /* the "wizard" event (kept only with consent: until the question is answered what it tells is in memory alone), and a wizard given up is a good end
  * of its session */
+#ifndef __ANDROID__
 static void wizard_tell(const char *result, int seconds)
 {
     told.result = result;
@@ -324,7 +316,115 @@ static void wizard_tell(const char *result, int seconds)
     port_usage_wizard(&told);
     if (strcmp(result, "done") != 0) port_usage_session_end();
 }
+#endif
 
+#ifdef __ANDROID__
+bool first_run_android_game_data(char *out, size_t out_size, bool ask_usage, void (*answered)(int yes))
+{
+    if (out == NULL || out_size == 0) return false;
+    out[0] = '\0';
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        port_log("Android storage: could not initialize the game-data check: %s\n", SDL_GetError());
+        return false;
+    }
+
+    char error[256] = { 0 };
+    char candidates[8192] = { 0 };
+    if (!platform_android_find_game_data_candidates(candidates, sizeof candidates, error, sizeof error)) {
+        static const char *const OK[] = { "OK" };
+        const char *const reason = error[0] != '\0' ? error
+            : "No game files were found in /sdcard/nfsse or an nfsse folder on mounted storage. Copy the PC Special Edition files there and restart.";
+        (void)ask("Could not find game data", reason, OK, 1);
+        out[0] = '\0';
+        port_usage_session_end();
+        SDL_Quit();
+        return false;
+    }
+
+    DataCheck check = { 0 };
+    DataCheck first_check = { 0 };
+    char first_candidate[1024] = { 0 };
+    bool valid = false;
+    for (char *candidate = candidates; candidate != NULL && *candidate != '\0';) {
+        char *separator = strchr(candidate, '\n');
+        char *next = separator != NULL ? separator + 1 : NULL;
+        if (separator != NULL) *separator = '\0';
+
+        char path[1024];
+        if (SDL_strlcpy(path, candidate, sizeof path) >= sizeof path) {
+            candidate = next;
+            continue;
+        }
+        DataCheck candidate_check;
+        if (data_check(path, &candidate_check)) {
+            if (SDL_strlcpy(out, path, out_size) >= out_size) {
+                out[0] = '\0';
+                port_log("Android storage: verified game-data path does not fit\n");
+                port_usage_session_end();
+                SDL_Quit();
+                return false;
+            }
+            check = candidate_check;
+            valid = true;
+            break;
+        }
+        if (first_candidate[0] == '\0') {
+            SDL_strlcpy(first_candidate, path, sizeof first_candidate);
+            first_check = candidate_check;
+        }
+        candidate = next;
+    }
+
+    if (!valid && first_candidate[0] != '\0') {
+        char text[1200];
+        snprintf(text, sizeof text,
+                 "The game files at %s do not match The Need for Speed Special Edition (PC, 1996): "
+                 "%d of %d key files match; %d are missing and %d differ.\n\n"
+                 "Replace the files in the nfsse folder with the PC Special Edition files. "
+                 "The app reads them in place and does not import or modify them.",
+                 first_candidate, first_check.matched, first_check.total, first_check.missing, first_check.different);
+        static const char *const OK[] = { "OK" };
+        (void)ask("Game data did not match", text, OK, 1);
+        out[0] = '\0';
+        port_usage_session_end();
+        SDL_Quit();
+        return false;
+    }
+    if (!valid) {
+        out[0] = '\0';
+        port_usage_session_end();
+        SDL_Quit();
+        return false;
+    }
+
+    if (check.root[0] != '\0' && strcmp(out, check.root) != 0) {
+        const int n = SDL_snprintf(out, out_size, "%s", check.root);
+        if (n < 0 || (size_t)n >= out_size) {
+            out[0] = '\0';
+            port_log("Android storage: verified game-data path does not fit\n");
+            port_usage_session_end();
+            SDL_Quit();
+            return false;
+        }
+    }
+    if (!port_settings_profile_chosen()) choose_profile();
+    const int usage = ask_usage ? ask_for_usage() : -1;
+    if (usage >= 0 && answered != NULL) answered(usage);
+    SDL_Quit();
+    return true;
+}
+#endif
+
+#ifdef __ANDROID__
+bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
+{
+    (void)dest;
+    (void)seen;
+    (void)ask_usage;
+    (void)answered;
+    return false;
+}
+#else
 bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
@@ -337,28 +437,16 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     told = (UsageWizard){ 0 };
     port_usage_where("wizard", NULL, NULL);   /* an install that shares already and runs the wizard again */
     const char *const start_text = FIRST_RUN_START_TEXT;
-#ifdef __ANDROID__
-    static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_QUIT };
-#else
     static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
-#endif
     bool shown = false;
     const int start = ask_seen(GAME_NAME, start_text, START, (int)(sizeof START / sizeof START[0]), &shown);
     if (shown && seen != NULL) seen();
-#ifdef __ANDROID__
-    if (start != 0) {
-#else
     if (start != 0 && start != 1) {
-#endif
         wizard_tell("quit", (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
         return false;
     }
-#ifdef __ANDROID__
-    const WizardSource kind = WIZARD_FOLDER;
-#else
     const WizardSource kind = start == 1 ? WIZARD_ISO : WIZARD_FOLDER;
-#endif
     const char *const what = kind == WIZARD_ISO ? "image" : "folder";
     told.source = kind == WIZARD_ISO ? "iso" : "folder";
     int picks = 0;
@@ -367,11 +455,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
     bool done = skipped;
     while (!done) {
-#ifdef __ANDROID__
-        if (!pick_folder(chosen, sizeof chosen)) break;
-#else
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) break;
-#endif
         told.retries = picks++;
         if (kind == WIZARD_ISO) {   /* a file that is not an ISO image: renamed, cut short, empty */
             const int readable = iso_readable_or_ask(chosen);
@@ -399,9 +483,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const int usage = ok && ask_usage ? ask_for_usage() : -1;
     if (usage >= 0 && answered != NULL) answered(usage);
     wizard_tell(ok ? "done" : done ? "copy_failed" : "quit", seconds);
-#ifdef __ANDROID__
-    platform_android_cleanup_game_folder();
-#endif
     SDL_Quit();
     return ok;
 }
+#endif

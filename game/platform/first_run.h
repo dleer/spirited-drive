@@ -6,10 +6,15 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* The folder the wizard copies to (<user dir>/gamedata); false when the platform has no user folder. */
+/* The folder the desktop wizard copies to (<user dir>/gamedata); false when the platform has no user folder. */
 bool first_run_user_copy(char *out, size_t out_size);
 
-/* Runs the wizard: explains, asks for the CD's folder or an .iso image of it, checks it (one that is not the PC SE's: another try, or use it anyway; a file that is not
+/* Android locates and validates the shared-storage game folder and returns its path without copying or modifying it. */
+#ifdef __ANDROID__
+bool first_run_android_game_data(char *out, size_t out_size, bool ask_usage, void (*answered)(int yes));
+#endif
+
+/* Desktop wizard: explains, asks for the CD's folder or an .iso image of it, checks it (one that is not the PC SE's: another try, or use it anyway; a file that is not
  * a CD image: a box that says so), copies it to `dest` with a progress bar. Returns true with `dest` made, false when the player quit, the copy failed or there is no display (a headless run: the caller says to use --data).
  * `seen` (NULL: none) is called once the start box, which says what the game sends, has been shown and answered, whatever the answer; never when no box could be shown.
  * Development builds: TNFS_FIRST_RUN_BOX stands in for the message box (first_run_sdl3.c; the headless tests). */

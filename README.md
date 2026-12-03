@@ -23,7 +23,7 @@
 
 Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of the old program runs inside it: every system was written again in portable C, by studying how the original behaves. You bring your own copy of the game, and the engine reads its tracks, cars and sounds.
 
-**This repository now targets Android only.** The app targets Android 7.0/API 24 or later and 32-bit ARM (`armeabi-v7a`), with the NVIDIA Shield Tablet as its first target. This repository does not build or publish desktop or web apps. The experimental debug APK is built by GitHub Actions; see [Android / NVIDIA Shield Tablet](docs/android.md) for the import flow, build instructions, and hardware-test status.
+**This repository now targets Android only.** The app targets Android 7.0/API 24 or later and 32-bit ARM (`armeabi-v7a`), with the NVIDIA Shield Tablet as its first target. This repository does not build or publish desktop or web apps. The experimental debug APK is built by GitHub Actions; see [Android / NVIDIA Shield Tablet](docs/android.md) for game-data setup, build instructions, and hardware-test status.
 
 ## Three ways to play
 
@@ -88,16 +88,16 @@ This repository provides Android APKs for testing, targeting Android 7.0/API 24 
 
 Open a successful [Android APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact, or the signed `shield-tablet-armv7-release-signed` artifact from a `main` run. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
 
-On first start, choose the folder containing your own PC Special Edition game files using Android's picker. See [Importing your game data](docs/android.md#importing-your-game-data) for details.
+On first start, place your own PC Special Edition game files in `/sdcard/nfsse` or an `nfsse` folder on mounted storage. The app requests read access, verifies the files, and reads them in place. See [Using your game data](docs/android.md#using-your-game-data) for details.
 
 ## You need the original game
 
-Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. Copy its files to the Android device or connected storage before importing them.
+Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. Copy its files to `/sdcard/nfsse` or an `nfsse` folder on mounted storage; the app reads the verified files in place without importing or modifying them.
 
 ## Questions
 
 - **Can I play it like the original?** Yes: pick **Stock '96**.
-- **Does it send anything?** The Android release configuration checks for updates and sends anonymous counters containing the game version and system (Android); the API keeps daily totals, not IP addresses or IDs. The first-run screen explains this before import. Turn updates and counters off in **Customize Game**, page 3, **Updates and statistics**. See [privacy](https://bytesnrust.com/spirited-drive/privacy/) for details.
+- **Does it send anything?** The Android release configuration checks for updates and sends anonymous counters containing the game version and system (Android); the API keeps daily totals, not IP addresses or IDs. The first-run screen explains this before the game starts. Turn updates and counters off in **Customize Game**, page 3, **Updates and statistics**. See [privacy](https://bytesnrust.com/spirited-drive/privacy/) for details.
 - **Usage data** is separate and off unless you opt in at first setup. It covers sessions, races and their settings, screens and options, network games (never who you play with), and unexpected closes. It is linked only by a random ID on your device; no IP is stored. Change it in **Customize Game**, page 3, **Updates and statistics**. The same page explains how to request deletion.
 
 ## Help and feedback
