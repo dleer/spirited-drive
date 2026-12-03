@@ -24,9 +24,10 @@
 bool first_run_user_copy(char *out, size_t out_size)
 {
 #ifdef __ANDROID__
-    (void)out;
-    (void)out_size;
-    return false;
+    const char *const internal = SDL_GetAndroidInternalStoragePath();
+    if (internal == NULL) return false;
+    const int n = SDL_snprintf(out, out_size, "%s/gamedata-import", internal);
+    return n >= 0 && (size_t)n < out_size;
 #else
     char dir[1024];
     if (!platform_user_dir(dir, sizeof dir)) return false;   /* --user DIR, $TNFS_PREF_DIR or the OS's: the same one as the settings and the log */
@@ -328,61 +329,40 @@ bool first_run_android_game_data(char *out, size_t out_size, bool ask_usage, voi
         return false;
     }
 
-    char error[256] = { 0 };
-    char candidates[8192] = { 0 };
-    if (!platform_android_find_game_data_candidates(candidates, sizeof candidates, error, sizeof error)) {
+    char imported[1024] = { 0 };
+    DataCheck check = { 0 };
+    if (first_run_user_copy(imported, sizeof imported) && data_check(imported, &check)) {
+        if (SDL_strlcpy(out, check.root[0] != '\0' ? check.root : imported, out_size) >= out_size) {
+            out[0] = '\0';
+            port_log("Android storage: imported game-data path does not fit\n");
+            SDL_Quit();
+            return false;
+        }
+        if (!port_settings_profile_chosen()) choose_profile();
+        const int usage = ask_usage ? ask_for_usage() : -1;
+        if (usage >= 0 && answered != NULL) answered(usage);
+        SDL_Quit();
+        return true;
+    }
+
+    if (!platform_android_pick_game_folder(imported, sizeof imported)) {
         static const char *const OK[] = { "OK" };
-        const char *const reason = error[0] != '\0' ? error
-            : "No game files were found in /sdcard/nfsse or an nfsse folder on mounted storage. Copy the PC Special Edition files there and restart.";
-        (void)ask("Could not find game data", reason, OK, 1);
+        (void)ask("Could not import game data",
+                  "Choose the folder containing the PC Special Edition files. The selected files are copied into private app storage.",
+                  OK, 1);
         out[0] = '\0';
         port_usage_session_end();
         SDL_Quit();
         return false;
     }
 
-    DataCheck check = { 0 };
-    DataCheck first_check = { 0 };
-    char first_candidate[1024] = { 0 };
-    bool valid = false;
-    for (char *candidate = candidates; candidate != NULL && *candidate != '\0';) {
-        char *separator = strchr(candidate, '\n');
-        char *next = separator != NULL ? separator + 1 : NULL;
-        if (separator != NULL) *separator = '\0';
-
-        char path[1024];
-        if (SDL_strlcpy(path, candidate, sizeof path) >= sizeof path) {
-            candidate = next;
-            continue;
-        }
-        DataCheck candidate_check;
-        if (data_check(path, &candidate_check)) {
-            if (SDL_strlcpy(out, path, out_size) >= out_size) {
-                out[0] = '\0';
-                port_log("Android storage: verified game-data path does not fit\n");
-                port_usage_session_end();
-                SDL_Quit();
-                return false;
-            }
-            check = candidate_check;
-            valid = true;
-            break;
-        }
-        if (first_candidate[0] == '\0') {
-            SDL_strlcpy(first_candidate, path, sizeof first_candidate);
-            first_check = candidate_check;
-        }
-        candidate = next;
-    }
-
-    if (!valid && first_candidate[0] != '\0') {
+    if (!data_check(imported, &check)) {
         char text[1200];
         snprintf(text, sizeof text,
-                 "The game files at %s do not match The Need for Speed Special Edition (PC, 1996): "
+                 "The imported files do not match The Need for Speed Special Edition (PC, 1996): "
                  "%d of %d key files match; %d are missing and %d differ.\n\n"
-                 "Replace the files in the nfsse folder with the PC Special Edition files. "
-                 "The app reads them in place and does not import or modify them.",
-                 first_candidate, first_check.matched, first_check.total, first_check.missing, first_check.different);
+                 "Choose the folder containing the PC Special Edition files.",
+                 check.matched, check.total, check.missing, check.different);
         static const char *const OK[] = { "OK" };
         (void)ask("Game data did not match", text, OK, 1);
         out[0] = '\0';
@@ -390,18 +370,11 @@ bool first_run_android_game_data(char *out, size_t out_size, bool ask_usage, voi
         SDL_Quit();
         return false;
     }
-    if (!valid) {
-        out[0] = '\0';
-        port_usage_session_end();
-        SDL_Quit();
-        return false;
-    }
-
-    if (check.root[0] != '\0' && strcmp(out, check.root) != 0) {
-        const int n = SDL_snprintf(out, out_size, "%s", check.root);
+    {
+        const int n = SDL_snprintf(out, out_size, "%s", check.root[0] != '\0' ? check.root : imported);
         if (n < 0 || (size_t)n >= out_size) {
             out[0] = '\0';
-            port_log("Android storage: verified game-data path does not fit\n");
+            port_log("Android storage: imported game-data path does not fit\n");
             port_usage_session_end();
             SDL_Quit();
             return false;

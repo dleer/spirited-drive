@@ -38,7 +38,7 @@ Next to the rest of the CD's files, in the game-data folder:
   your player folder (`gamedata/`). If `NFS_WIN.EXE` is in the folder you chose, nothing
   more is needed.
 - **By hand.** Copy `NFS_WIN.EXE` into `<player folder>/gamedata/`:
-  - Android: `/sdcard/nfsse/`
+  - Android: the folder selected in the Android folder picker (copied into app-private storage)
 - **Another folder.** `tnfs --data DIR` reads the CD's files, `NFS_WIN.EXE` included, from
   `DIR`. A development build also looks in `./original`.
 

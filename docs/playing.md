@@ -96,5 +96,5 @@ Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the s
 | `config.dat`, `Replay.rpl`, saved games | the game's own player file, the last replay and the saves |
 | `Replay.rpx` | the last replay of a race with an added car; it plays back only with that car's mod loaded and unchanged, and with a game whose rules for added cars are those it was made with |
 | `spirited-drive.log` | what the last run said (send it with a bug report; Customize Game's page 3, Open the log folder, shows it). The four runs before it are kept as `spirited-drive-1.log` (the newest) to `spirited-drive-4.log`, and the last run that did not end cleanly as `spirited-drive-unclean.log`. A second copy running at the same time writes `spirited-drive-second.log`, and `--install`, `--uninstall`, `--mods-list` and `--update-check` write `spirited-drive-command.log`. These files write your player's folder as `<user>` and your home folder as `~` |
-| `gamedata/` | your copy of the game's files, made at the first start from your CD, a folder or an ISO image |
+| `gamedata/` | your copy of the game's files, imported from a folder at the first start |
 | `mods/` | the default place for a mod (an overlay of the game's files) |

@@ -88,11 +88,11 @@ This repository provides Android APKs for testing, targeting Android 7.0/API 24 
 
 Open a successful [Android APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact, or the signed `shield-tablet-armv7-release-signed` artifact from a `main` run. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
 
-On first start, place your own PC Special Edition game files in `/sdcard/nfsse` or an `nfsse` folder on mounted storage. The app requests read access, verifies the files, and reads them in place. See [Using your game data](docs/android.md#using-your-game-data) for details.
+On first start, use the Android folder picker to choose your own PC Special Edition game-data folder. The app verifies the files and copies them into private app storage. See [Using your game data](docs/android.md#using-your-game-data) for details.
 
 ## You need the original game
 
-Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. Copy its files to `/sdcard/nfsse` or an `nfsse` folder on mounted storage; the app reads the verified files in place without importing or modifying them.
+Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. Choose a folder containing its files when the Android folder picker appears; the app imports the verified files into private storage.
 
 ## Questions
 

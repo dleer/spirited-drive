@@ -379,19 +379,19 @@ static int plays_the_game(const Options *opt)
 static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /* port: once per install, only with the switch On; a dev build sends nothing */
 static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }   /* port: the same, with no ID */
 
-/* port (the first-run wizard): --data as given; Android reads and validates shared-storage game data in place; otherwise the player's own copy (<user dir>/gamedata), then
+/* port (the first-run wizard): --data as given; Android imports a folder into app-private storage; otherwise the player's own copy (<user dir>/gamedata), then
  * a development build's original/, then the desktop wizard. `players_copy`: a private copy made by the wizard. */
 static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind, const char **source_word, int new_install)
 {
 #ifdef __ANDROID__
     if (!opt->data_explicit) {
         if (!first_run_android_game_data(out, out_size, new_install && plays_the_game(opt), usage_answered)) {
-            port_fatal("no game data: place the PC Special Edition files in /sdcard/nfsse and allow shared-storage read access\n");
+            port_fatal("no game data: choose a folder containing the PC Special Edition files\n");
             return 0;
         }
-        *players_copy = 0;
-        *kind = "read directly from the shared-storage nfsse folder";
-        *source_word = "data";
+        *players_copy = 1;
+        *kind = "copied into app-private storage";
+        *source_word = "gamedata";
         return 1;
     }
 #endif
