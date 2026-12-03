@@ -84,9 +84,9 @@ The game includes experimental **local-network races** in all three modes. They 
 
 ## Install
 
-This repository currently provides an Android debug APK, not a Play Store or release-signed package. The app targets Android 7.0/API 24 or later on 32-bit ARM:
+This repository provides Android APKs for testing, targeting Android 7.0/API 24 or later on 32-bit ARM. Pull requests produce a debug APK; pushes to `main` and manual workflow runs on `main` also produce a signed release-variant APK. The signed artifact is not a Play Store release:
 
-Open a successful [Android debug APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact from its **Artifacts** section. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
+Open a successful [Android APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact, or the signed `shield-tablet-armv7-release-signed` artifact from a `main` run. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
 
 On first start, choose either the folder containing your own PC Special Edition game files or a single ISO image using Android's picker. See [Importing your game data](docs/android.md#importing-your-game-data) for details.
 

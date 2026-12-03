@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-name: Android debug APK
+name: Android APK builds
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Android debug APK (armeabi-v7a)
+    name: Android APKs (armeabi-v7a)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -46,5 +46,62 @@ jobs:
         with:
           name: shield-tablet-armv7-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prepare release signing
+        id: release_signing
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Android release-signing secrets are not configured."
+            exit 1
+          fi
+
+          keystore_file="$RUNNER_TEMP/spirited-drive-release-key.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_file"
+          if ! details="$(keytool -list -v -keystore "$keystore_file" -storepass:env ANDROID_KEYSTORE_PASSWORD 2>/dev/null)"; then
+            echo "::error::Unable to read the Android release keystore with the configured password."
+            exit 1
+          fi
+
+          if ! key_alias="$(printf '%s\n' "$details" | awk '
+            /^Alias name: / { alias = substr($0, 13) }
+            /^Entry type: PrivateKeyEntry$/ { print alias; count++ }
+            END { if (count != 1) exit 1 }
+          ')"; then
+            echo "::error::The Android release keystore must contain exactly one private-key entry."
+            exit 1
+          fi
+
+          printf 'key_alias=%s\nkeystore_file=%s\n' "$key_alias" "$keystore_file" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APK
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ steps.release_signing.outputs.keystore_file }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ steps.release_signing.outputs.key_alias }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify signed release APK
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Remove release keystore from runner
+        if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: rm -f "$RUNNER_TEMP/spirited-drive-release-key.jks"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        with:
+          name: shield-tablet-armv7-release-signed
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
