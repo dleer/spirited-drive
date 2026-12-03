@@ -23,6 +23,14 @@ static void mute(void *ctx)
     if (on_mute != NULL) on_mute();
 }
 
+static bool gamepad_back_down(int present, int device)
+{
+    enum { GAMEPAD_BUTTON_BACK = 4 };
+    RawPad raw;
+    return present != 0 && platform_joy_is_gamepad(device) && platform_joy_raw(device, &raw) &&
+           raw.gamepad && GAMEPAD_BUTTON_BACK < raw.buttons && raw.button[GAMEPAD_BUTTON_BACK] != 0;
+}
+
 static void no_shot(void *ctx, const char *name) { (void)ctx, (void)name; }
 
 static int32_t no_joy_read(void *ctx, int32_t device, uint32_t *buttons, int32_t axis[JOY_AXES])
@@ -98,6 +106,7 @@ int input_get_key(void)
     const int32_t key = menu_hot_key(&s, flags, function_keys != NULL ? *function_keys : 0, j, present, device,
                                      &(const HotKeyOps){ NULL, no_shot, mute }, joy_ops);
     if (link_lost != NULL) *link_lost = s.dropped;
+    if (gamepad_back_down(present, device)) return KEY_ESCAPE;
     if (key != 0 && j->button_key == key) return joy_menu_key(key, port_menu_pad_cancel());   /* port (menu_pad_cancel): the pad's second button is Escape */
     if (key == 0 && tab_keys_on && present) {
         const int32_t tab = shoulder_key(device);
@@ -115,6 +124,7 @@ int32_t input_menu_button(void)
     int32_t present = 0, device = 0;
     const JoyOps *joy_ops = &NO_JOY;
     if (joystick != NULL) joystick(&j, &present, &device, &joy_ops);
+    if (gamepad_back_down(present, device)) return KEY_ESCAPE;
     return joy_keys(j, present, device, joy_ops) != 0 ? joy_menu_key(j->button_key, port_menu_pad_cancel()) : 0;
 }
 

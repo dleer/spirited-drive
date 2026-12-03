@@ -142,6 +142,10 @@ bool platform_init(const PlatformConfig *config)
         platform_shutdown();
         return false;
     }
+    const char *video_driver = SDL_GetCurrentVideoDriver();
+    const char *renderer = SDL_GetRendererName(sdl3_renderer);
+    port_log("platform: SDL video driver %s, renderer %s\n", video_driver != NULL ? video_driver : "unknown",
+             renderer != NULL ? renderer : "unknown");
     {   /* the editor's Test drive puts the window beside its own: TNFS_WINDOW_POS=X,Y */
         const char *at = SDL_getenv("TNFS_WINDOW_POS");
         int px = 0, py = 0;
@@ -158,7 +162,6 @@ bool platform_init(const PlatformConfig *config)
     input_script_load();
     sdl3_window_focused = true;
     sdl3_cursor_apply();
-    SDL_StartTextInput(sdl3_window);
     sdl3_capture_dir = SDL_getenv("TNFS_CAPTURE_DIR");
     const char *every = SDL_getenv("TNFS_CAPTURE_EVERY");
     if (every != NULL && SDL_atoi(every) > 0) sdl3_capture_every = SDL_atoi(every);

@@ -187,15 +187,19 @@ static bool pick_folder(char *out, size_t out_size)
 }
 
 /* port (ISO): the .iso file the player picks ("" when none), one filter, no multiple selection */
-#ifndef __ANDROID__
 static bool pick_iso(char *out, size_t out_size)
 {
+#ifdef __ANDROID__
+    return platform_android_pick_game_iso(out, out_size);
+#else
     static const SDL_DialogFileFilter FILTERS[] = { { "CD image", "iso" } };
     Picked p = { 0 };
     SDL_ShowOpenFileDialog(picked_path, &p, NULL, FILTERS, 1, NULL, false);
     return wait_picked(&p, out, out_size);
+#endif
 }
 
+#ifndef __ANDROID__
 typedef struct {
     SDL_Window *window;
     SDL_Renderer *renderer;
@@ -334,40 +338,17 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const Uint64 began = SDL_GetTicks();
     told = (UsageWizard){ 0 };
     port_usage_where("wizard", NULL, NULL);   /* an install that shares already and runs the wizard again */
-#ifdef __ANDROID__
-    static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_QUIT };
-    const char *const start_text =
-        "This game needs the files of your own copy of The Need for Speed Special Edition (PC, 1996).\n\n"
-        "Choose the folder containing the CD files. They are copied into this game's private storage.\n\n"
-        "The game checks for updates and sends anonymous counts (version and system only). To turn this off: "
-        "Customize Game, page 3, Updates and statistics.";
-#else
-    static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
     const char *const start_text = FIRST_RUN_START_TEXT;
-#endif
+    static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
     bool shown = false;
-    const int start = ask_seen(GAME_NAME, start_text, START,
-#ifdef __ANDROID__
-                               2,
-#else
-                               3,
-#endif
-                               &shown);
+    const int start = ask_seen(GAME_NAME, start_text, START, 3, &shown);
     if (shown && seen != NULL) seen();
-#ifdef __ANDROID__
-    if (start != 0) {
-#else
     if (start != 0 && start != 1) {
-#endif
         wizard_tell("quit", (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
         return false;
     }
-#ifdef __ANDROID__
-    const WizardSource kind = WIZARD_FOLDER;
-#else
     const WizardSource kind = start == 1 ? WIZARD_ISO : WIZARD_FOLDER;
-#endif
     const char *const what = kind == WIZARD_ISO ? "image" : "folder";
     told.source = kind == WIZARD_ISO ? "iso" : "folder";
     int picks = 0;
@@ -376,11 +357,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
     bool done = skipped;
     while (!done) {
-#ifdef __ANDROID__
-        if (!pick_folder(chosen, sizeof chosen)) break;
-#else
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) break;
-#endif
         told.retries = picks++;
         if (kind == WIZARD_ISO) {   /* a file that is not an ISO image: renamed, cut short, empty */
             const int readable = iso_readable_or_ask(chosen);

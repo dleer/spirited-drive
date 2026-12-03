@@ -71,7 +71,7 @@ static void push_editing_key(SDL_Keycode key)
 {
     if (key == SDLK_BACKSPACE) sdl3_text_push(PLATFORM_TEXT_BACKSPACE);
     if (key == SDLK_RETURN || key == SDLK_KP_ENTER) sdl3_text_push(PLATFORM_TEXT_ENTER);
-    if (key == SDLK_ESCAPE) sdl3_text_push(PLATFORM_TEXT_ESCAPE);
+    if (key == SDLK_ESCAPE || key == SDLK_AC_BACK) sdl3_text_push(PLATFORM_TEXT_ESCAPE);
     if (key == SDLK_DELETE) sdl3_text_push(PLATFORM_TEXT_DELETE);
 }
 
@@ -148,6 +148,7 @@ static PlatformKey translate_key(SDL_Keycode key)
     case SDLK_DOWN: return PLATFORM_KEY_DOWN;
     case SDLK_RETURN: return PLATFORM_KEY_ENTER;
     case SDLK_ESCAPE: return PLATFORM_KEY_ESCAPE;
+    case SDLK_AC_BACK: return PLATFORM_KEY_ESCAPE;
     case SDLK_SPACE: return PLATFORM_KEY_SPACE;
     default: return PLATFORM_KEY_NONE;
     }
@@ -223,7 +224,8 @@ bool platform_poll_events(void)
             toggle_pending = toggle_pending || !event.key.repeat;   /* held, it toggles once; and it never reaches the game as an Enter or an F */
             continue;
         }
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) key_latch_press((int)event.key.scancode);   /* port: a tap shorter than a poll still reaches the sim */
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+            key_latch_press((int)(event.key.key == SDLK_AC_BACK ? SDL_SCANCODE_ESCAPE : event.key.scancode));   /* Android Back acts as Escape */
         if (event.type == SDL_EVENT_KEY_DOWN) push_editing_key(event.key.key);
         if (event.type == SDL_EVENT_KEY_DOWN && key_count < KEY_QUEUE_SIZE) {
             const PlatformKey key = translate_key(event.key.key);

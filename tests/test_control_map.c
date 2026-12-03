@@ -1,5 +1,5 @@
 /* control_map: the virtual joystick from the bindings. With the defaults a gamepad gives what platform_joy_sdl3.c's
- * pad_read gave; a wheel's pedal that rests at an end is released at rest; a source the device lacks is ignored. */
+ * pad_read gave, with Start pausing a race; a wheel's pedal that rests at an end is released at rest. */
 #include "game/sys/control_map.h"
 #include "test.h"
 
@@ -50,6 +50,8 @@ static void test_defaults_are_the_pad_as_it_was(void)
     CHECK_EQ_INT(v.axis[2], TOP);            /* the pedals released */
     CHECK_EQ_INT(v.axis[3], TOP);
     CHECK_EQ_INT(v.keys, 0);
+    r.button[START] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_PAUSE);    /* Start pauses a race */
 
     r.axis[LEFTX] = -32768;                  /* the stick all the way left */
     v = control_map_apply(&c, &r);

@@ -31,7 +31,7 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 - **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
 - **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
 
-All three modes are available in the Android app. SDL keyboard and gamepad input are supported by the game; the original Shield Gamepad has not yet been tested on the tablet. You can switch modes at any time from Game Mode, and each mode keeps its own settings.
+All three modes are available in the Android app. The owner reports that the original Shield Gamepad's basic controls work on the tablet; the tested APK had Start/Back and name-entry issues, which this update addresses pending device retesting. You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
 ## What Restomod adds
 
@@ -88,7 +88,7 @@ This repository currently provides an Android debug APK, not a Play Store or rel
 
 Open a successful [Android debug APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact from its **Artifacts** section. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
 
-On first start, choose the folder containing your own PC Special Edition game files using Android's folder picker. See [Importing your game data](docs/android.md#importing-your-game-data) for details.
+On first start, choose either the folder containing your own PC Special Edition game files or a single ISO image using Android's picker. See [Importing your game data](docs/android.md#importing-your-game-data) for details.
 
 ## You need the original game
 

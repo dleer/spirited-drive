@@ -12,9 +12,9 @@ This is the experimental Android port for the NVIDIA Shield Tablet (Tegra K1, 32
 
 ## Importing your game data
 
-On first start, the Android Storage Access Framework opens a folder picker. Choose the folder containing the files from your own PC Special Edition game. The app does not request broad shared-storage access.
+On first start, choose **CD or folder** to open Android's folder picker, or **ISO image** to select one ISO file through Android's document picker. Select the folder that contains the files from your own PC Special Edition game, not a broad parent such as Downloads: folder import copies every file and subfolder inside the selected tree. ISO import copies only the selected file. The app does not request broad shared-storage access.
 
-The Android activity reads the selected folder through the document provider and copies it using a 64 KiB buffer into a temporary directory in app-private storage. The existing native validation and import flow then installs the accepted files into the app's private user data. The temporary copy is removed after the import attempt; the selected source folder is not modified. The picker can be used again if the import fails.
+The Android activity reads the selection through the document provider and copies it using a 64 KiB buffer into a temporary directory in app-private storage. The existing native validation and import flow then installs accepted files into the app's private user data. The temporary copy is removed after the import attempt; the selected source is not modified. The picker can be used again if the import fails.
 
 ## Build
 
@@ -44,6 +44,6 @@ The Android-only workflow, [`.github/workflows/android.yml`](../.github/workflow
 
 ## Validation status
 
-GitHub Actions successfully built the `armeabi-v7a` debug APK in the linked run. This confirms that the Android package compiled and was produced; the workflow does not launch it in an emulator or test it on a physical device. No local build was run. The NVIDIA Shield Tablet and original Shield Gamepad have not been tested, so app launch, folder import on-device, frame pacing, memory use, and controller mapping remain unverified. A successful CI build is not evidence of physical Shield compatibility.
+GitHub Actions successfully built the earlier `armeabi-v7a` debug APK in the linked run. The owner has since reported that the app runs on a Shield Tablet, extracted-folder import works, and basic gamepad controls work; the previous APK had broken name entry and Start/Back actions. Android ISO selection, the input fixes, and the renderer log added here still require validation on an updated APK. The reported Restomod '26 rate of roughly 3 FPS is an estimate, not a measured frame-time result. No local build was run, and the CI workflow does not launch an emulator or test physical hardware. A successful CI build is not evidence of physical Shield compatibility.
 
-On the tablet, verify first-run folder import, relaunch with saved data/settings, menu navigation, acceleration/braking/steering, face and shoulder buttons, pause/resume, and a complete race. Check stability and frame pacing first in Stock '96, then in the other profiles; reduce effects if the Tegra K1 or 2 GB memory budget is exceeded.
+On the tablet, verify first-run folder and ISO import, relaunch with saved data/settings, menu navigation, name entry, Android Back, Shield Gamepad Start/Back, acceleration/braking/steering, and a complete race. Check stability and frame pacing first in Stock '96, then in the other profiles. For performance reports, capture renderer/device details and median, p95 and p99 frame times across repeated runs; do not infer acceleration or a gain from GLES support alone.

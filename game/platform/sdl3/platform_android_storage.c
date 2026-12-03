@@ -6,7 +6,7 @@
 #include <SDL3/SDL_system.h>
 #include <jni.h>
 
-enum { PICK_GAME_FOLDER_MESSAGE = 0x8001, CLEAN_GAME_FOLDER_MESSAGE = 0x8002 };
+enum { PICK_GAME_FOLDER_MESSAGE = 0x8001, CLEAN_GAME_FOLDER_MESSAGE = 0x8002, PICK_GAME_ISO_MESSAGE = 0x8003 };
 
 static SDL_AtomicInt picker_done;
 static SDL_AtomicInt cleanup_done;
@@ -81,7 +81,7 @@ JNIEXPORT void JNICALL Java_com_bytesnrust_spiriteddrive_ShieldActivity_nativeGa
     SDL_SetAtomicInt(&cleanup_done, 1);
 }
 
-bool platform_android_pick_game_folder(char *out, size_t out_size)
+static bool pick_game_data(char *out, size_t out_size, int message, const char *selected_file)
 {
     if (out == NULL || out_size == 0) return false;
     out[0] = '\0';
@@ -94,7 +94,7 @@ bool platform_android_pick_game_folder(char *out, size_t out_size)
     SDL_SetAtomicInt(&picker_done, 0);
     SDL_SetAtomicInt(&picker_succeeded, 0);
     picker_error[0] = '\0';
-    if (!SDL_SendAndroidMessage(PICK_GAME_FOLDER_MESSAGE, 0)) {
+    if (!SDL_SendAndroidMessage(message, 0)) {
         port_log("Android storage: could not open the game-data picker: %s\n", SDL_GetError());
         return false;
     }
@@ -110,13 +110,25 @@ bool platform_android_pick_game_folder(char *out, size_t out_size)
         return false;
     }
 
-    const int n = SDL_snprintf(out, out_size, "%s/gamedata-import", internal);
+    const int n = selected_file != NULL
+        ? SDL_snprintf(out, out_size, "%s/gamedata-import/%s", internal, selected_file)
+        : SDL_snprintf(out, out_size, "%s/gamedata-import", internal);
     if (n < 0 || (size_t)n >= out_size) {
         out[0] = '\0';
         port_log("Android storage: app-private game-data path does not fit\n");
         return false;
     }
     return true;
+}
+
+bool platform_android_pick_game_folder(char *out, size_t out_size)
+{
+    return pick_game_data(out, out_size, PICK_GAME_FOLDER_MESSAGE, NULL);
+}
+
+bool platform_android_pick_game_iso(char *out, size_t out_size)
+{
+    return pick_game_data(out, out_size, PICK_GAME_ISO_MESSAGE, "selected.iso");
 }
 
 void platform_android_cleanup_game_folder(void)
