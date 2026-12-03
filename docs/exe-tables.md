@@ -1,4 +1,4 @@
-# The exe's tables: what the game needs from your CD
+# The exe's tables: what the game needs from your game-data folder
 
 Some of the original game's tables (the in-race menu's map, the viewports, the AI drivers,
 the split times, the track renderer's topology and the default records) live inside its
@@ -7,7 +7,7 @@ your own copy of that file, so the file has to be there.
 
 ## Which file
 
-`NFS_WIN.EXE` from the **PC Special Edition** CD of *The Need for Speed* (1996, English and
+`NFS_WIN.EXE` from the **PC Special Edition** copy of *The Need for Speed* (1996, English and
 German). The port checks that it is one of the builds it knows before reading anything from it:
 
 | Build | Size | SHA-256 |
@@ -32,15 +32,14 @@ wrongly.
 
 ## Where to put it
 
-Next to the rest of the CD's files, in the game-data folder:
+Next to the rest of the original game's files, in the game-data folder:
 
-- **First run.** The wizard asks you to choose the CD's folder and copies the data into
-  your player folder (`gamedata/`). If `NFS_WIN.EXE` is in the folder you chose, nothing
-  more is needed.
-- **By hand.** Copy `NFS_WIN.EXE` into `<player folder>/gamedata/`:
-  - Android: the folder selected in the Android folder picker (copied into app-private storage)
-- **Another folder.** `tnfs --data DIR` reads the CD's files, `NFS_WIN.EXE` included, from
-  `DIR`. A development build also looks in `./original`.
+- **First run on Android.** The app asks you to choose the source folder with Android's
+  folder picker, validates the files, and copies them into app-private storage. If
+  `NFS_WIN.EXE` is in the folder you chose, nothing more is needed.
+- The source folder is never modified. Later launches reuse the private imported copy.
+- The Android app does not read game data directly from `/sdcard/nfsse` and does not accept
+  CD or ISO images.
 
 The file name is matched without regard to upper or lower case.
 
@@ -51,7 +50,7 @@ player folder (attach that file to a bug report):
 
 | Message | Meaning and fix |
 |---|---|
-| `NFS_WIN.EXE not found in <folder>. The port reads its tables from the PC Special Edition's own file: choose the folder of that CD.` | The file is not in the data folder. Copy it there, or point `--data` at the CD's folder. |
+| `NFS_WIN.EXE not found in <folder>. The port reads its tables from the PC Special Edition's own file: choose the folder containing that game data.` | The file is not in the selected data folder. Select the correct folder and import it again. |
 | `NFS_WIN.EXE in <folder> is not the PC Special Edition build this port was made for (…)` | The file is there but is not one of the builds above. The message gives the size and SHA-256 found and expected; use the Special Edition CD's file. The first-run window says the same, and offers no "Use anyway" when this file is the one that differs. |
 | `cannot read <path>` | The file exists but cannot be opened: check its permissions. |
 | `out of memory reading the exe's tables` | The machine ran out of memory while loading the file. |
