@@ -2044,7 +2044,7 @@ foreach(name net_udp_log log_path net_input_checks large_file car_flat_paint fir
 endif()
 
 # Integration tests over the user's own CD data (original/ is gitignored).
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     file(GLOB_RECURSE TNFS_ASSET_FILES
         "${CMAKE_SOURCE_DIR}/original/*.QFS" "${CMAKE_SOURCE_DIR}/original/*.qfs"
         "${CMAKE_SOURCE_DIR}/original/*.FSH" "${CMAKE_SOURCE_DIR}/original/*.fsh"
@@ -2969,7 +2969,7 @@ endif()
 
 # port: no test writes to the player's own folder (the log, the settings, a replay): each one gets a scratch pref dir (platform_user_dir: TNFS_PREF_DIR),
 # set for every test at the end of this file (a test registered after this point was left out of the loop that used to be here)
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     # a --data folder with a different NFS_WIN.EXE: the reason is shown in a message box, then the game stops (issue #7)
     if(NOT TNFS_RELEASE)
         add_test(NAME exe_problem_box COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DWORK=${CMAKE_BINARY_DIR}/exe_problem_box -P ${CMAKE_SOURCE_DIR}/tests/exe_problem_box.cmake)
@@ -3148,7 +3148,7 @@ endif()
 
 # port: every test, whenever it was registered above, gets a scratch pref dir, so a test that starts tnfs with no --user (or forgets one) writes in the build, never in the player's own
 # folder; pref_guard fails when a test has none (tests/pref_guard.py)
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     find_package(Python3 COMPONENTS Interpreter)   # (a CMake script read the whole listing anew for each value: 7 to 9 s)
     if(Python3_Interpreter_FOUND)
         set(tnfs_guard_python ${Python3_EXECUTABLE})
