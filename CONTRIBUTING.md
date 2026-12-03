@@ -1,6 +1,6 @@
 # Contributing to Spirited Drive
 
-Thanks for helping restore a 1996 classic. This page says what we are building, what kind of help fits, and how a change travels from your fork to `main`. How we write code and tests is in [docs/development.md](docs/development.md).
+Thanks for helping restore a 1996 classic. This page says what we are building, what kind of help fits, and how a change travels from your fork to `main`.
 
 ## What we are building: OEM+
 
@@ -17,13 +17,13 @@ Not for this project, however well made (each is a fine idea for a mod or anothe
 
 ## What is welcome, and what to ask about first
 
-**Welcome, no need to ask:** bug fixes (the most welcome of all, whether ours or the original game's), crash fixes, tests, documentation, performance that does not change how the game looks or plays, and support for more controllers and hardware on the platforms we support.
+**Welcome, no need to ask:** bug fixes, crash fixes, tests, documentation, performance that does not change how the game looks or plays, and support for more Android controllers and hardware.
 
-**Ask first, in [Discussions](../../discussions):** before you spend days on it. Anything large; anything that changes the menus, the HUD or how the game looks; new game modes or features; ports to other platforms; Spirited Drive Studio, the editor, which is still in progress. A short thread first saves you work that might not fit.
+**Ask first, in [Discussions](../../discussions):** before you spend days on it. Anything large; anything that changes the menus, the HUD or how the game looks; new game modes or features. A short thread first saves you work that might not fit.
 
 **Fixes before features.** We prefer quality to speed: one change done well, merged slowly, over many merged fast. A pull request may stay open a while because a release or a fix comes first; it is not forgotten.
 
-**Platforms:** Windows, macOS and Linux. Other platforms are not supported for now. Not because they are unwelcome, but for the same reason as above: a PC game needs real care to feel right on a touch screen, a handheld or a TV, and every platform we take on has to be tested and kept up as well as these three. App-store versions are a different matter: there won't be any, because the game needs the player's own copy of the original CD.
+**Platform:** Android 7.0/API 24 or later on 32-bit ARM (`armeabi-v7a`). Desktop and web builds are intentionally not supported.
 
 ## How we talk: in writing, not in real time
 
@@ -46,7 +46,7 @@ Do not ask for, or link to, copies of the game.
 Open an issue with the **Bug report** template. Please include:
 
 - the game version (main menu corner, or Options);
-- your system: Windows, macOS (Intel or Apple Silicon) or Linux, and its version;
+- your device model and Android version;
 - the steps to reproduce, what you expected and what happened;
 - the log file (the template says where it is).
 
@@ -54,26 +54,19 @@ Questions, ideas and show-and-tell go to [Discussions](../../discussions), not i
 
 ## Building
 
-You need CMake 3.24+, Ninja, a C99 compiler and SDL 3.
-
-```sh
-cmake -S . -B build/native -G Ninja
-cmake --build build/native
-ctest --test-dir build/native
-```
-
-With Nix: `nix develop -c sh -c '…the same…'`. The game reads its data from `original/` (copy your CD there, it is gitignored) or from the folder chosen in the first-run screen. More in [docs/building.md](docs/building.md).
+Install JDK 17 and the Android SDK/NDK/CMake versions listed in
+[docs/building.md](docs/building.md), then run
+`./gradlew --no-daemon :app:assembleDebug` from `android/`.
 
 ## How a pull request travels
 
 1. **Ask first** if it is on the list above.
 2. Fork the repo and branch from `main`. One change per pull request.
 3. Behaviour changes go behind a setting whose default `0` means "as the original executable".
-4. Add or update tests. `ctest` must pass and the build must have no compiler warnings. The rest of the house rules are in [docs/development.md](docs/development.md).
+4. Add or update tests. The Android build must pass without compiler warnings.
 5. Open the pull request with the template: what changed, why, and how you tested it.
-6. **Your first pull request waits for a maintainer** to let its CI run: GitHub asks that for every first-time contributor, it says nothing about your change. The checks then build and test it on Linux, macOS and Windows, without the CD's data: the tests that need it skip themselves.
+6. **Your first pull request waits for a maintainer** to let its Android CI run.
 7. **Review** happens in the pull request's comments. Expect questions and a round or two of changes; that is normal here, not a no.
-8. When it is approved, a maintainer puts it in the **merge queue**. There the full test suite runs again, this time with the CD's data and with sanitizers. If something fails, we say so in the pull request.
 
 The history of `main` is linear: rebase on `main` when asked, no merge commits.
 

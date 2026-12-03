@@ -14,7 +14,7 @@ This is the experimental Android port for the NVIDIA Shield Tablet (Tegra K1, 32
 
 On first start and each subsequent launch, put your own PC Special Edition game files in an `nfsse` folder on shared storage, normally `/sdcard/nfsse`. The app asks for read access, searches that path and the `nfsse` directory on mounted storage volumes (including a removable SD card), then verifies the files. Put the game files directly in `nfsse`, or one folder below it.
 
-The game reads the verified files directly from that folder; Android does not copy, import, stage, or modify them. Android no longer opens the folder or ISO picker. ISO import remains available on desktop builds only.
+The game reads the verified files directly from that folder; Android does not copy, import, stage, or modify them. Android no longer opens the folder or ISO picker.
 
 ## Build
 
@@ -32,7 +32,7 @@ From `android/`, run the checked-in Gradle wrapper:
 ./gradlew --no-daemon :app:assembleDebug
 ```
 
-On Windows, run `.\gradlew.bat --no-daemon :app:assembleDebug`. The first build clones SDL into the ignored `android/SDL/` directory and checks its pinned commit. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it on a connected device with:
+The first build clones SDL into the ignored `android/SDL/` directory and checks its pinned commit. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it on a connected device with:
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk

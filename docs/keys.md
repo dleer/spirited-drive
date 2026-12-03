@@ -64,8 +64,6 @@ The function keys act only while Ctrl is not held, so Alt + Ctrl + n never also 
 
 | Key | Does | Modes |
 |---|---|---|
-| Alt + Enter | Full screen on and off (Windows and Linux) | All modes, in a menu or in a race. Exactly Alt and Enter: Enter alone and Alt + F are the game's. |
-| Cmd + Ctrl + F | Full screen on and off (macOS) | All modes, in a menu or in a race. |
 
 ## Control Central and the menus
 
@@ -90,4 +88,3 @@ The other screens (the menus of Game Mode, Options, Graphics Detail and Customiz
 - Shift + numpad 1 (the End key) calls the race's reset of the player's stand-in after 100 ticks outside a replay. What a player sees was not traced.
 - Shift + Esc while a playback runs drops the playback (`race_schedule.c`); what a player sees was not traced.
 - Alt + M flips `w4c2d80` in the race keys' state. Its effect was not traced.
-- The keys of the replay controls and of the editor are not listed here.
