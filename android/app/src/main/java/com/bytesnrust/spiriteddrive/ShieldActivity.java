@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.database.Cursor;
 import android.app.ProgressDialog;
+import android.app.AlertDialog;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.widget.Toast;
@@ -68,9 +69,13 @@ public final class ShieldActivity extends SDLActivity {
     protected boolean onUnhandledMessage(int command, Object parameter) {
         if (command == PICK_GAME_FOLDER_MESSAGE) {
             try {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivityForResult(intent, PICK_GAME_FOLDER_REQUEST);
+                new AlertDialog.Builder(this)
+                        .setTitle("Game data required")
+                        .setMessage("To start the game, choose the folder containing your own Need for Speed Special Edition game data. The files will be copied into private app storage.")
+                        .setPositiveButton("Choose folder", (dialog, which) -> openGameFolderPicker())
+                        .setNegativeButton("Cancel", (dialog, which) -> nativeGameFolderResult(false, ""))
+                        .setOnCancelListener(dialog -> nativeGameFolderResult(false, ""))
+                        .show();
             } catch (Exception error) {
                 Toast.makeText(this, "No Android folder picker is available", Toast.LENGTH_LONG).show();
                 nativeGameFolderResult(false, "No Android folder picker is available");
@@ -78,6 +83,17 @@ public final class ShieldActivity extends SDLActivity {
             return true;
         }
         return super.onUnhandledMessage(command, parameter);
+    }
+
+    private void openGameFolderPicker() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, PICK_GAME_FOLDER_REQUEST);
+        } catch (Exception error) {
+            Toast.makeText(this, "No Android folder picker is available", Toast.LENGTH_LONG).show();
+            nativeGameFolderResult(false, "No Android folder picker is available");
+        }
     }
 
     @Override
