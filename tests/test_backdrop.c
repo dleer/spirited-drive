@@ -1,4 +1,4 @@
-/* The menus' darkened, enlarged backdrop on a wide screen (port glue, no original counterpart). */
+/* The menus' centered backdrop on a wide screen (port glue, no original counterpart). */
 #include "game/sys/backdrop.h"
 #include "test.h"
 
@@ -47,12 +47,11 @@ static void test_compose(void)
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) centre_equal &= dst[y * dst_w + left + x] == src[y * W + x];
     CHECK(centre_equal);
-    CHECK_EQ_INT(dst[240 * dst_w + 0], shade[src[240 * W + 0]]);
-    CHECK_EQ_INT(dst[240 * dst_w + (dst_w - 1)], shade[src[240 * W + 639]]);
-    CHECK_EQ_INT(dst[0], shade[src[60 * W + 0]]);                       /* the top 80 scaled lines are cut */
-    CHECK_EQ_INT(dst[479 * dst_w + 5], shade[src[419 * W + 4]]);        /* x 5 -> 4, y 479 + 80 -> 419 */
-    CHECK_EQ_INT(dst[100 * dst_w + 50], shade[src[((2 * (100 + 80) + 1) * 640 / (2 * dst_w)) * W
-                                                  + (2 * 50 + 1) * 640 / (2 * dst_w)]]);
+    CHECK_EQ_INT(dst[240 * dst_w + 0], 0);
+    CHECK_EQ_INT(dst[240 * dst_w + (dst_w - 1)], 0);
+    CHECK_EQ_INT(dst[0], 0);
+    CHECK_EQ_INT(dst[479 * dst_w + 5], 0);
+    CHECK_EQ_INT(dst[100 * dst_w + 50], 0);
     free(dst);
     free(src);
 }

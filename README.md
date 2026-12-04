@@ -25,6 +25,20 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 
 **This repository now targets Android only.** The app targets Android 7.0/API 24 or later and 32-bit ARM (`armeabi-v7a`), with the NVIDIA Shield Tablet as its first target. This repository does not build or publish desktop or web apps. The experimental debug APK is built by GitHub Actions; see [Android / NVIDIA Shield Tablet](docs/android.md) for game-data setup, build instructions, and hardware-test status.
 
+## Project status
+
+The Android port is experimental and focused on making the original game playable on
+the Shield Tablet. Desktop targets, editors, packaging and desktop-specific tools have
+been removed from this repository. The app imports game data from a folder selected
+with Android's folder picker, validates it, and keeps a private copy for later launches;
+it does not read `/sdcard/nfsse` directly and does not accept CD or ISO images.
+
+Recent Android work includes reliable touch selection in the Game Mode menu, Android
+Back and Shield Gamepad navigation, and repeatable `armeabi-v7a` APK builds in GitHub
+Actions. CI confirms that the APK compiles, but physical-device behavior and performance
+still need to be checked on the tablet. See [the changelog](CHANGELOG.md) and
+[Android validation notes](docs/android.md#validation-status) for the current evidence.
+
 ## Three ways to play
 
 - **Stock '96** — *Factory spec, recalls done.* The 1996 game as it shipped: 4:3 picture, original menus. Nothing is changed but its bugs, and what it takes to run on a computer from today.
@@ -86,13 +100,13 @@ The game includes experimental **local-network races** in all three modes. They 
 
 This repository provides Android APKs for testing, targeting Android 7.0/API 24 or later on 32-bit ARM. Pull requests produce a debug APK; pushes to `main` and manual workflow runs on `main` also produce a signed release-variant APK. The signed artifact is not a Play Store release:
 
-Open a successful [Android APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact, or the signed `shield-tablet-armv7-release-signed` artifact from a `main` run. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
+Open a successful [Android APK workflow run](https://github.com/dleer/spirited-drive/actions/workflows/android.yml) and download the `shield-tablet-armv7-debug` artifact, or the signed `shield-tablet-armv7-release` artifact from a `main` run. The signed artifact contains `Spirited Drive.apk`. Artifacts are kept for 14 days. The APK is also buildable from source; see [Android build instructions](docs/android.md).
 
-On first start, place your own PC Special Edition game files in `/sdcard/nfsse` or an `nfsse` folder on mounted storage. The app requests read access, verifies the files, and reads them in place. See [Using your game data](docs/android.md#using-your-game-data) for details.
+On first start, the app explains that game data is required, then opens the Android folder picker so you can choose your own PC Special Edition game-data folder. The app verifies the files and copies them into private app storage. See [Using your game data](docs/android.md#using-your-game-data) for details.
 
 ## You need the original game
 
-Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. Copy its files to `/sdcard/nfsse` or an `nfsse` folder on mounted storage; the app reads the verified files in place without importing or modifying them.
+Spirited Drive contains no EA content. You need your own copy of ***The Need for Speed* Special Edition for PC (1996)**, in English and German; the European release works too. The 1995 DOS-only CD, the Japanese edition, the console versions and patched or "no-CD" copies don't: see [which file](docs/exe-tables.md#which-file). Please don't ask for, or share, copies of the game. Choose a folder containing its files when the Android folder picker appears; the app imports the verified files into private storage.
 
 ## Questions
 

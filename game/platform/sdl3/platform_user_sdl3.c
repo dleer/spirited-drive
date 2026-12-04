@@ -62,6 +62,10 @@ const char *sdl3_user_dir(char *out, size_t out_size)
     }
     if (pref == NULL) return NULL;
     SDL_snprintf(out, out_size, "%s", pref);
+    /* SDL_GetPrefPath normally creates this directory, but Android can return the
+     * app-private path before its first file write. Ensure settings writes have a
+     * stable parent instead of silently falling back to Stock on the next launch. */
+    SDL_CreateDirectory(out);
     return out;
 }
 

@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.24)
 project(tnfs VERSION 0.13.1 LANGUAGES C)
 
+if(NOT ANDROID)
+    message(FATAL_ERROR "This repository builds Android only.")
+endif()
+
 # The version players see (cmake/tnfs_version.cmake: a release build on a tag, else a "-dev" one).
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/tnfs_version.cmake)
 find_package(Git QUIET)
@@ -904,7 +908,6 @@ set(TNFS_APP_SOURCES
     game/platform/sdl3/process_pipe.c
     game/platform/joy_slots.c
     game/frontend/fullscreen_toggle.c
-    game/platform/sdl3/win_console.c
 )
 if(ANDROID)
     add_library(tnfs SHARED ${TNFS_APP_SOURCES})
@@ -921,19 +924,6 @@ else()
     target_compile_definitions(tnfs PRIVATE TNFS_RELEASE_BUILD=1)   # update_sdl3.c: only a release build asks our API or sends it an event
 endif()
 target_link_libraries(tnfs PRIVATE tnfs_game)
-if(WIN32)   # the program's icon (Explorer, the taskbar) and its name (Task Manager, the file's properties): data/icon/spirited.ico and the version block as a resource. The project's languages are C only: without RC the .rc is not compiled and the exe has the system's default icon.
-    enable_language(RC)
-    set(TNFS_ICON_ICO "${CMAKE_SOURCE_DIR}/data/icon/spirited.ico")
-    set(TNFS_UTF8_MANIFEST "${CMAKE_SOURCE_DIR}/game/sys/utf8.manifest")
-    configure_file(game/sys/spirited.rc.in "${CMAKE_BINARY_DIR}/generated/spirited.rc" @ONLY)
-    target_sources(tnfs PRIVATE "${CMAKE_BINARY_DIR}/generated/spirited.rc")
-    if(TNFS_RELEASE)   # the release is a GUI program: no console window beside the game (win_console.c gives a terminal its output, --console opens one); the development and CI builds stay console programs, their tests read the output
-        set_target_properties(tnfs PROPERTIES WIN32_EXECUTABLE TRUE)
-    endif()
-endif()
-if(UNIX AND NOT APPLE)
-    target_link_libraries(tnfs PRIVATE m)
-endif()
 target_compile_options(tnfs PRIVATE ${TNFS_WARNINGS})
 
 if(EMSCRIPTEN)
@@ -948,28 +938,28 @@ else()
 endif()
 
 # The drafts of the hand-made car masks (tools/car_mask_draft.c): reads the CD's CARFAMS, writes PNGs.
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     add_executable(car_mask_draft tools/car_mask_draft.c game/viewer/drive_livery.c)
     target_link_libraries(car_mask_draft PRIVATE tnfs_game)
     target_compile_options(car_mask_draft PRIVATE ${TNFS_WARNINGS})
 endif()
 
 # The textures a track's reflective mask is painted over (tools/track_mask_draft.c): reads the CD's ETRACKFM, writes PNGs.
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     add_executable(track_mask_draft tools/track_mask_draft.c)
     target_link_libraries(track_mask_draft PRIVATE tnfs_game)
     target_compile_options(track_mask_draft PRIVATE ${TNFS_WARNINGS})
 endif()
 
 # The first yellow layer of the track masks from the built-in lamp table (tools/track_lamp_marks.c): reads the CD's ETRACKFM, writes the slot masks' PNGs.
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     add_executable(track_lamp_marks tools/track_lamp_marks.c)
     target_link_libraries(track_lamp_marks PRIVATE tnfs_game)
     target_compile_options(track_lamp_marks PRIVATE ${TNFS_WARNINGS})
 endif()
 
 # The studio command line: file formats only, no game code and no SDL.
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     # tnfs_tools: what the command line and the car editor share (dep59 1b): every studio command but the argument parsing of main.c
     if(WIN32)   # the card's pictures from a game child process are POSIX spawn: Windows has the stub
         set(TNFS_CARD_SHOT studio/car_card_shot_win.c)
@@ -1007,7 +997,7 @@ else()
     set(TNFS_EDITOR_DEFAULT ON)
 endif()
 option(TNFS_EDITOR "Build the track editor (tnfs-track-editor, Dear ImGui: the only C++ of the tree)" ${TNFS_EDITOR_DEFAULT})
-if(NOT EMSCRIPTEN AND TNFS_EDITOR)
+if(NOT ANDROID AND NOT EMSCRIPTEN AND TNFS_EDITOR)
     # The track editor (notes/dep59-track-editor-design.md, phase 1a): its own program over the core and SDL, never the game's code.
     # Its interface is Dear ImGui (third_party/imgui, docking branch, MIT), compiled as C++ without our warnings: it is not our code.
     enable_language(CXX)
@@ -1345,7 +1335,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     endif()
 endif()
 
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     enable_testing()
     if(WIN32)
         # the C library's UTF-8 paths: a program with the manifest (this test links the same .rc) makes and reads a folder named outside the ANSI code page
@@ -2054,7 +2044,7 @@ foreach(name net_udp_log log_path net_input_checks large_file car_flat_paint fir
 endif()
 
 # Integration tests over the user's own CD data (original/ is gitignored).
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     file(GLOB_RECURSE TNFS_ASSET_FILES
         "${CMAKE_SOURCE_DIR}/original/*.QFS" "${CMAKE_SOURCE_DIR}/original/*.qfs"
         "${CMAKE_SOURCE_DIR}/original/*.FSH" "${CMAKE_SOURCE_DIR}/original/*.fsh"
@@ -2979,7 +2969,7 @@ endif()
 
 # port: no test writes to the player's own folder (the log, the settings, a replay): each one gets a scratch pref dir (platform_user_dir: TNFS_PREF_DIR),
 # set for every test at the end of this file (a test registered after this point was left out of the loop that used to be here)
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     # a --data folder with a different NFS_WIN.EXE: the reason is shown in a message box, then the game stops (issue #7)
     if(NOT TNFS_RELEASE)
         add_test(NAME exe_problem_box COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DWORK=${CMAKE_BINARY_DIR}/exe_problem_box -P ${CMAKE_SOURCE_DIR}/tests/exe_problem_box.cmake)
@@ -3158,7 +3148,7 @@ endif()
 
 # port: every test, whenever it was registered above, gets a scratch pref dir, so a test that starts tnfs with no --user (or forgets one) writes in the build, never in the player's own
 # folder; pref_guard fails when a test has none (tests/pref_guard.py)
-if(NOT EMSCRIPTEN)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     find_package(Python3 COMPONENTS Interpreter)   # (a CMake script read the whole listing anew for each value: 7 to 9 s)
     if(Python3_Interpreter_FOUND)
         set(tnfs_guard_python ${Python3_EXECUTABLE})

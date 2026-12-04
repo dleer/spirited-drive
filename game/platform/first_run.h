@@ -9,7 +9,7 @@
 /* The folder the desktop wizard copies to (<user dir>/gamedata); false when the platform has no user folder. */
 bool first_run_user_copy(char *out, size_t out_size);
 
-/* Android locates and validates the shared-storage game folder and returns its path without copying or modifying it. */
+/* Android imports and validates a folder into app-private storage, then returns that private path. */
 #ifdef __ANDROID__
 bool first_run_android_game_data(char *out, size_t out_size, bool ask_usage, void (*answered)(int yes));
 #endif

@@ -1,23 +1,32 @@
 package com.bytesnrust.spiriteddrive;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.os.Build;
-import android.os.Environment;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.database.Cursor;
+import android.app.ProgressDialog;
+import android.app.AlertDialog;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
 
 import java.io.File;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 
 public final class ShieldActivity extends SDLActivity {
-    private static final int FIND_GAME_DATA_MESSAGE = 0x8001;
-    private static final int STORAGE_PERMISSION_REQUEST = 0x5344;
+    private static final int PICK_GAME_FOLDER_MESSAGE = 0x8001;
+    private static final int PICK_GAME_FOLDER_REQUEST = 0x5344;
+    private static final String[] DOCUMENT_COLUMNS = {
+        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE
+    };
 
-    private static native void nativeGameDataCandidatesResult(boolean succeeded, String paths, String error);
+    private static native void nativeGameFolderResult(boolean succeeded, String error);
 
     @Override
     public void onBackPressed() {
@@ -58,126 +67,135 @@ public final class ShieldActivity extends SDLActivity {
 
     @Override
     protected boolean onUnhandledMessage(int command, Object parameter) {
-        if (command == FIND_GAME_DATA_MESSAGE) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                    && checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                try {
-                    requestPermissions(new String[] { Manifest.permission.READ_EXTERNAL_STORAGE }, STORAGE_PERMISSION_REQUEST);
-                } catch (SecurityException error) {
-                    nativeGameDataCandidatesResult(false, "", "Could not request shared-storage access. Check Android's app permissions and restart.");
-                }
-            } else {
-                scanForGameData();
+        if (command == PICK_GAME_FOLDER_MESSAGE) {
+            try {
+                new AlertDialog.Builder(this)
+                        .setTitle("Game data required")
+                        .setMessage("To start the game, choose the folder containing your own Need for Speed Special Edition game data. The files will be copied into private app storage.")
+                        .setPositiveButton("Choose folder", (dialog, which) -> openGameFolderPicker())
+                        .setNegativeButton("Cancel", (dialog, which) -> nativeGameFolderResult(false, ""))
+                        .setOnCancelListener(dialog -> nativeGameFolderResult(false, ""))
+                        .show();
+            } catch (Exception error) {
+                Toast.makeText(this, "No Android folder picker is available", Toast.LENGTH_LONG).show();
+                nativeGameFolderResult(false, "No Android folder picker is available");
             }
             return true;
         }
         return super.onUnhandledMessage(command, parameter);
     }
 
+    private void openGameFolderPicker() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, PICK_GAME_FOLDER_REQUEST);
+        } catch (Exception error) {
+            Toast.makeText(this, "No Android folder picker is available", Toast.LENGTH_LONG).show();
+            nativeGameFolderResult(false, "No Android folder picker is available");
+        }
+    }
+
     @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == STORAGE_PERMISSION_REQUEST) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                scanForGameData();
-            } else {
-                nativeGameDataCandidatesResult(false, "", "Storage access is needed to read /sdcard/nfsse. Allow the permission and restart the game.");
-            }
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != PICK_GAME_FOLDER_REQUEST) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
         }
-    }
-
-    private void scanForGameData() {
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            nativeGameFolderResult(false, "");
+            return;
+        }
+        final Uri selected = data.getData();
+        final ProgressDialog progress = ProgressDialog.show(this, "Importing game data", "Copying files to private storage...", true, false);
         new Thread(() -> {
-            String paths = "";
-            String error = "";
+            String failure = "";
             try {
-                paths = findGameDataDirectories();
-                if (paths.isEmpty()) {
-                    error = "No game files were found in /sdcard/nfsse or an nfsse folder on mounted storage. Copy the PC Special Edition files there and restart.";
+                File destination = new File(getFilesDir(), "gamedata-import");
+                deleteTree(destination);
+                if (!destination.mkdirs() && !destination.isDirectory()) {
+                    throw new IOException("Could not create the private import folder");
                 }
-            } catch (SecurityException errorReading) {
-                error = "Could not read shared storage. Allow storage access in Android's app permissions and restart.";
+                String documentId = DocumentsContract.getTreeDocumentId(selected);
+                copyDirectory(selected, documentId, destination);
+            } catch (Exception error) {
+                failure = error.getMessage() == null ? error.toString() : error.getMessage();
             }
-            final String resultPaths = paths;
-            final String resultError = error;
-            runOnUiThread(() -> nativeGameDataCandidatesResult(!resultPaths.isEmpty(), resultPaths, resultError));
-        }, "find-game-data").start();
+            final String result = failure;
+            runOnUiThread(() -> {
+                progress.dismiss();
+                if (result.isEmpty()) {
+                    nativeGameFolderResult(true, "");
+                } else {
+                    Toast.makeText(this, "Could not import game data: " + result, Toast.LENGTH_LONG).show();
+                    nativeGameFolderResult(false, result);
+                }
+            });
+        }, "game-data-import").start();
     }
 
-    private String findGameDataDirectories() {
-        Set<String> candidates = new LinkedHashSet<>();
-        candidates.add(new File("/sdcard/nfsse").getAbsolutePath());
-        candidates.add(new File(Environment.getExternalStorageDirectory(), "nfsse").getAbsolutePath());
-
-        File[] appDirectories = getExternalFilesDirs(null);
-        if (appDirectories != null) {
-            for (File appDirectory : appDirectories) {
-                File volumeRoot = externalVolumeRoot(appDirectory);
-                if (volumeRoot != null) {
-                    candidates.add(new File(volumeRoot, "nfsse").getAbsolutePath());
-                }
+    private void copyDirectory(Uri tree, String documentId, File destination) throws IOException {
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId);
+        try (Cursor cursor = getContentResolver().query(children, DOCUMENT_COLUMNS, null, null, null)) {
+            if (cursor == null) {
+                throw new IOException("The selected folder could not be read");
             }
-        }
-
-        StringBuilder found = new StringBuilder();
-        for (String path : candidates) {
-            File candidate = new File(path);
-            try {
-                if (containsGameExecutable(candidate)) {
-                    if (found.length() > 0) {
-                        found.append('\n');
+            while (cursor.moveToNext()) {
+                String childId = cursor.getString(0);
+                String name = cursor.getString(1);
+                String mime = cursor.getString(2);
+                File child = childFile(destination, name);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    if (!child.mkdirs() && !child.isDirectory()) {
+                        throw new IOException("Could not create " + name);
                     }
-                    found.append(candidate.getAbsolutePath());
+                    copyDirectory(tree, childId, child);
+                } else {
+                    copyFile(DocumentsContract.buildDocumentUriUsingTree(tree, childId), child);
                 }
-            } catch (SecurityException ignored) {
-                // Continue in case another mounted volume is readable.
             }
         }
-        return found.toString();
     }
 
-    private File externalVolumeRoot(File appDirectory) {
-        if (appDirectory == null) {
-            return null;
+    private File childFile(File parent, String name) throws IOException {
+        if (name == null || name.isEmpty() || ".".equals(name) || "..".equals(name)
+                || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) {
+            throw new IOException("The selected folder contains an invalid file name");
         }
-        File packageDirectory = appDirectory.getParentFile();
-        File dataDirectory = packageDirectory == null ? null : packageDirectory.getParentFile();
-        File androidDirectory = dataDirectory == null ? null : dataDirectory.getParentFile();
-        if (!"files".equals(appDirectory.getName())
-                || !getPackageName().equals(packageDirectory == null ? "" : packageDirectory.getName())
-                || !"data".equals(dataDirectory == null ? "" : dataDirectory.getName())
-                || !"Android".equals(androidDirectory == null ? "" : androidDirectory.getName())) {
-            return null;
+        File parentPath = parent.getCanonicalFile();
+        File child = new File(parentPath, name);
+        if (!parentPath.equals(child.getCanonicalFile().getParentFile())) {
+            throw new IOException("The selected folder contains a file outside its directory");
         }
-        return androidDirectory.getParentFile();
+        return child;
     }
 
-    private static boolean containsGameExecutable(File directory) {
-        if (!directory.isDirectory()) {
-            return false;
-        }
-        File[] children = directory.listFiles();
-        if (children == null) {
-            return false;
-        }
-        for (File child : children) {
-            if (child.isFile() && "NFS_WIN.EXE".equalsIgnoreCase(child.getName())) {
-                return true;
+    private void copyFile(Uri source, File destination) throws IOException {
+        try (InputStream input = getContentResolver().openInputStream(source);
+             FileOutputStream output = new FileOutputStream(destination)) {
+            if (input == null) {
+                throw new IOException("A selected game file could not be opened");
+            }
+            byte[] buffer = new byte[65536];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
             }
         }
-        for (File child : children) {
-            if (child.isDirectory()) {
-                File[] nested = child.listFiles();
-                if (nested == null) {
-                    continue;
-                }
-                for (File file : nested) {
-                    if (file.isFile() && "NFS_WIN.EXE".equalsIgnoreCase(file.getName())) {
-                        return true;
-                    }
-                }
+    }
+
+    private void deleteTree(File target) throws IOException {
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children == null) {
+                throw new IOException("Could not clear the previous import");
+            }
+            for (File child : children) {
+                deleteTree(child);
             }
         }
-        return false;
+        if (target.exists() && !target.delete()) {
+            throw new IOException("Could not clear the previous import");
+        }
     }
 }

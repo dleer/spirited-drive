@@ -26,16 +26,12 @@ void backdrop_shade_table(const uint8_t rgb[768], uint8_t out[256])
 
 void backdrop_compose(const uint8_t *src, uint8_t *dst, int dst_w, const uint8_t shade[256])
 {
+    (void)shade;
     if (dst_w <= SOURCE_W) {
         memcpy(dst, src, (size_t)SOURCE_W * HEIGHT);
         return;
     }
-    const int crop_top = screen_cockpit_scale(dst_w).crop_top;
-    for (int y = 0; y < HEIGHT; y++) {
-        const int sy = (2 * (y + crop_top) + 1) * SOURCE_W / (2 * dst_w);  /* the pixel's centre, in src */
-        const uint8_t *row = src + (size_t)sy * SOURCE_W;
-        for (int x = 0; x < dst_w; x++) dst[(size_t)y * dst_w + x] = shade[row[(2 * x + 1) * SOURCE_W / (2 * dst_w)]];
-    }
     const int left = screen_menu_left(dst_w);
+    memset(dst, 0, (size_t)dst_w * HEIGHT);
     for (int y = 0; y < HEIGHT; y++) memcpy(dst + (size_t)y * dst_w + left, src + (size_t)y * SOURCE_W, SOURCE_W);
 }

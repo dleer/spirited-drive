@@ -26,7 +26,6 @@ and the rest is greyed out. Each addition below says which modes have it:
   - render scale: 1x by default, or 2x or 3x: the 3D world is drawn at that many times the frame's size and scaled
     down, so it is sharper (and slower) the higher it is.
   The pause menu's Graphics opens the same screen; the rows that need a new race say "(next race)".
-  **Alt+Enter** (Windows, Linux) or **Cmd+Ctrl+F** (macOS) turns full screen on and off at any time, in every mode, in a menu or in a race; the choice is kept, as in Graphics. The format is left as it is (Graphics' Full screen row also takes the desktop's shape).
 - **Controls** (Options → Controls setup; gamepads and wheels work in every mode): page 1 is the original's. Pages 2-3 bind any action (steering, gas, brake,
   gears, camera, handbrake, horn, pause, view, Nitro) to keys, pad buttons, triggers or axes. They also set the dead
   zone, sensitivity and force feedback.
@@ -67,14 +66,14 @@ and the rest is greyed out. Each addition below says which modes have it:
   stays as it is until the game is closed and is not saved. The HUD (dials, map) is not part of the controls and stays.
 
 Every setting, its range and what each mode sets is in [settings.md](settings.md). Network races are in
-[online.md](online.md), mods in [modding.md](modding.md).
+[online.md](online.md).
 
 ## Files
 
 The game's own `config.dat` is kept as the original writes it. Spirited Drive adds its own files beside it, in **the game's user folder**:
 
 <!-- the one place the folder's name and paths are written: a rename changes this line -->
-the game's user folder is `Spirited Drive` in the OS's per-user data directory: `~/Library/Application Support/Spirited Drive/` on macOS, `%APPDATA%\Spirited Drive\` on Windows, `~/.local/share/Spirited Drive/` on Linux (`$XDG_DATA_HOME/Spirited Drive/` when that variable holds an absolute path; settings, records and the log are all there, nothing under `~/.config`).
+the game's user folder is `Spirited Drive` under Android app storage; settings, records and the log are all there.
 
 `--user DIR` on the command line puts the game's user folder at `DIR` instead (a portable install). `--mods DIR`
 only says where the mods are (by default the `mods/` folder in the game's user folder, when it exists) and holds none of the player's files.
@@ -97,5 +96,5 @@ Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the s
 | `config.dat`, `Replay.rpl`, saved games | the game's own player file, the last replay and the saves |
 | `Replay.rpx` | the last replay of a race with an added car; it plays back only with that car's mod loaded and unchanged, and with a game whose rules for added cars are those it was made with |
 | `spirited-drive.log` | what the last run said (send it with a bug report; Customize Game's page 3, Open the log folder, shows it). The four runs before it are kept as `spirited-drive-1.log` (the newest) to `spirited-drive-4.log`, and the last run that did not end cleanly as `spirited-drive-unclean.log`. A second copy running at the same time writes `spirited-drive-second.log`, and `--install`, `--uninstall`, `--mods-list` and `--update-check` write `spirited-drive-command.log`. These files write your player's folder as `<user>` and your home folder as `~` |
-| `gamedata/` | your copy of the game's files, made at the first start from your CD, a folder or an ISO image |
+| `gamedata/` | your copy of the game's files, imported from a folder at the first start |
 | `mods/` | the default place for a mod (an overlay of the game's files) |
