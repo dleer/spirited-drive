@@ -204,7 +204,7 @@ PortSettings port_profile_settings(Profile p, PortSettings s)
     s.rally_spray = t->rally_spray;
     s.snow_fx = t->snow_fx;
     s.lamp_halos = t->lamp_halos;
-    s.wipers = t->wipers, s.weather_fog = t->weather_fog, s.spray_v4 = t->spray_v4, s.menu_pad_cancel = t->menu_pad_cancel, s.tunnel_lamps = t->tunnel_lamps, s.wrong_way = t->wrong_way, s.sun_shadow = t->sun_shadow, s.records_unified = t->records_unified;
+    s.wipers = t->wipers, s.weather_fog = t->weather_fog, s.spray_v4 = t->spray_v4, s.menu_pad_cancel = t->menu_pad_cancel != 0 ? t->menu_pad_cancel : 1, s.tunnel_lamps = t->tunnel_lamps, s.wrong_way = t->wrong_way, s.sun_shadow = t->sun_shadow, s.records_unified = t->records_unified;
     s.shine_soft = t->shine_soft;
     return s;
 }
