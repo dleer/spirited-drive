@@ -339,6 +339,26 @@ static uint8_t texel(const Fill *fill, float u, float v)
     return t->payload[(size_t)y * t->width + x];
 }
 
+#if defined(__ARM_NEON)
+/* texel's normalized-coordinate path for four pixels at once. The direct
+ * conversion is toward zero, matching the scalar path after its clamp; the
+ * in-texture path keeps texel() for its distinct unclamped addressing rules. */
+static inline void neon_texel_offsets(const Fill *fill, float32x4_t u, float32x4_t v, size_t at[4])
+{
+    const FshEntry *const t = fill->texture;
+    const int32x4_t width = vdupq_n_s32(t->width), height = vdupq_n_s32(t->height);
+    const int32x4_t max_x = vsubq_s32(width, vdupq_n_s32(1)), max_y = vsubq_s32(height, vdupq_n_s32(1));
+    u = vminq_f32(vmaxq_f32(u, vdupq_n_f32(fill->u_lo)), vdupq_n_f32(fill->u_hi));
+    v = vminq_f32(vmaxq_f32(v, vdupq_n_f32(fill->v_lo)), vdupq_n_f32(fill->v_hi));
+    int32x4_t x = vcvtq_s32_f32(u), y = vcvtq_s32_f32(v);
+    x = vmaxq_s32(vminq_s32(x, max_x), vdupq_n_s32(0));
+    y = vmaxq_s32(vminq_s32(y, max_y), vdupq_n_s32(0));
+    int32_t xs[4], ys[4];
+    vst1q_s32(xs, x), vst1q_s32(ys, y);
+    for (int j = 0; j < 4; j++) at[j] = (size_t)ys[j] * (size_t)t->width + (size_t)xs[j];
+}
+#endif
+
 #if defined(__SSE2__) && !defined(__FMA__)
 /* texel's addressing for the texels of four pixels at once: the same clamps, floors and bounds, a lane each (fmaxf and
  * fminf as _mm_max_ps / _mm_min_ps with the polygon's limit second: a NaN u comes out as the limit, as fmaxf gives) */
@@ -536,8 +556,10 @@ static void span(const QuadTarget *q, int y, int x0, int x1, const float w[3][3]
                 for (int j = 0; j < 4; j++) hl[j] = fminf(fmaxf(hl[j], heat_lo), heat_hi);
             }
         }
+        size_t at4[4];
+        if (!fill->uv_in_texture) neon_texel_offsets(fill, vld1q_f32(u), vld1q_f32(v), at4);
         for (int j = 0; j < 4; j++) {
-            uint8_t c = texel(fill, u[j], v[j]);
+            uint8_t c = fill->uv_in_texture ? texel(fill, u[j], v[j]) : fill->texture->payload[at4[j]];
             if (fog != NULL && c < MAP_SHADE_TEXEL) c = fog[lv[j]][c];
             if (lit != NULL && c < MAP_SHADE_TEXEL) c = warm_pick(lit, warm, steps, hl[j], x + j, y)[dl[j]][c];
             paint_texel(&paint, &row[x + j], c);
